@@ -13,8 +13,9 @@ async function periksa(req){
 export async function GET(req){
   const {db,me}=await periksa(req);
   if(!me) return gagal('Silakan login sebagai Admin atau Kepala Sekolah',403);
-  let q=db.from('profiles').select('id,full_name,username,phone,groups(name)').eq('role','guru').eq('status','pending');
-  if(me.role==='kepsek') q=q.eq('group_id',me.group_id);
+  let q=db.from('profiles').select('id,full_name,username,phone,role,groups(name)').eq('status','pending');
+  if(me.role==='kepsek') q=q.eq('group_id',me.group_id).eq('role','guru');
+  else q=q.in('role',['guru','kepsek']);
   const [a,g]=await Promise.all([q,db.from('groups').select('id,name').order('name')]);
   if(a.error||g.error) return gagal((a.error||g.error).message,500);
   return Response.json({role:me.role,antre:a.data,groups:g.data});
@@ -25,10 +26,15 @@ export async function POST(req){
   const b=await req.json();
   if(b.aksi==='putuskan'){
     if(!['approved','rejected'].includes(b.status)) return gagal('Status tidak valid');
-    let q=db.from('profiles').update({status:b.status}).eq('id',b.id).eq('role','guru').eq('status','pending');
-    if(me.role==='kepsek') q=q.eq('group_id',me.group_id);
-    const {data,error}=await q.select('id');
+    let q=db.from('profiles').update({status:b.status}).eq('id',b.id).eq('status','pending');
+    if(me.role==='kepsek') q=q.eq('group_id',me.group_id).eq('role','guru');
+    else q=q.in('role',['guru','kepsek']);
+    const {data,error}=await q.select('id,role');
     if(error||!data.length) return gagal(error?.message||'Data tidak ditemukan');
+    if(b.status==='approved'&&data[0].role==='kepsek'){
+      const k=await db.auth.admin.updateUserById(b.id,{ban_duration:'none'});
+      if(k.error){await db.from('profiles').update({status:'pending'}).eq('id',b.id);return gagal(k.error.message)}
+    }
     return Response.json({ok:true});
   }
   if(me.role!=='admin') return gagal('Hanya Admin',403);

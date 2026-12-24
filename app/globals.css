@@ -132,3 +132,12 @@ dl div{flex-direction:column;gap:2px}dd{text-align:left;overflow-wrap:anywhere}d
 .isian{display:grid;grid-template-columns:minmax(0,1fr) 92px 72px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--garis)}
 .isian>*{margin:0}
 @media(prefers-reduced-motion:reduce){.isi>*{animation:none}}
+
+/* daftar tersusun ke bawah dan bisa di-scroll */
+.daftar{grid-template-columns:minmax(0,1fr)}.panel .daftar{max-height:65vh;overflow-y:auto;align-content:start}
+.belah.rata{grid-template-columns:minmax(0,1fr)}
+.tabel{overflow:auto;max-height:65vh}.tabel th,.tabel td{white-space:nowrap;padding:12px 10px}.tabel th{position:sticky;top:0;background:#fff}
+.tab{display:flex;gap:20px;border-bottom:1px solid var(--garis);margin-bottom:16px}
+.tab button{border:0;border-bottom:2px solid transparent;background:none;padding:8px 0;font:inherit;color:var(--redup);cursor:pointer}
+.tab button.on{color:var(--utama);border-color:var(--utama);font-weight:600}
+.isian{grid-template-columns:repeat(2,minmax(0,1fr))}.isian b{grid-column:1/-1}

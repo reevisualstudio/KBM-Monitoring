@@ -2,13 +2,12 @@
 import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
-import Ikon from '../ikon';
 import {KAT,umur,kelasAktif,hapusSiswa,ProfilSiswa,FormSiswa} from '../profil-siswa';
 function Isi({me}){
   const atur=me.role!=='guru';
   const [list,setList]=useState(),[groups,setGroups]=useState([]),[msg,setMsg]=useState('');
   const [cari,setCari]=useState(()=>new URLSearchParams(location.search).get('q')||''),[kel,setKel]=useState(''),[kat,setKat]=useState('');
-  const [buka,setBuka]=useState(),[form,setForm]=useState(),[batas,setBatas]=useState(60);
+  const [buka,setBuka]=useState(),[form,setForm]=useState();
   const muat=async()=>{
     const {data,error}=await db().from('students')
       .select('id,full_name,gender,birth_date,category,father_name,mother_name,group_id,groups(name),class_students(class_id,end_date,classes(name))').order('full_name');
@@ -26,9 +25,10 @@ function Isi({me}){
       <select aria-label="Kategori" value={kat} onChange={e=>setKat(e.target.value)}><option value="">Semua kategori</option>{KAT.map(k=><option key={k}>{k}</option>)}</select></section>
     {!list&&<p>Memuat…</p>}
     {list&&!tampil.length&&<p>{!atur&&!semua.length?'Belum ada murid di kelas Anda. Hubungi Kepala Sekolah.':'Tidak ada data.'}</p>}
-    <div className="kartu">{tampil.slice(0,batas).map(s=><button key={s.id} className="murid" onClick={()=>setBuka(s.id)}>
-      <i className="avatar"><Ikon n="profil" s={22}/></i><span><b>{s.full_name}</b><small>{[s.category,umur(s.birth_date),kelasAktif(s)?.classes?.name||'Belum ada kelas'].filter(Boolean).join(' | ')}</small></span></button>)}</div>
-    {tampil.length>batas&&<button className="btn garis" onClick={()=>setBatas(batas+60)}>Tampilkan lebih banyak</button>}
+    {tampil.length>0&&<section className="panel"><div className="tabel"><table>
+      <thead><tr><th>Nama</th><th>Kelompok</th><th>JK</th><th>Usia</th><th>Kategori</th><th>Kelas</th><th>Aksi</th></tr></thead>
+      <tbody>{tampil.map(s=><tr key={s.id}><td><b>{s.full_name}</b></td><td>{s.groups?.name}</td><td>{{L:'Laki-laki',P:'Perempuan'}[s.gender]||'-'}</td><td>{umur(s.birth_date)}</td><td>{s.category||'-'}</td><td>{kelasAktif(s)?.classes?.name||'-'}</td>
+        <td><button className="btn garis" onClick={()=>setBuka(s.id)}>Profil</button></td></tr>)}</tbody></table></div></section>}
     {buka&&!form&&semua.find(s=>s.id===buka)&&<ProfilSiswa siswa={semua.find(s=>s.id===buka)} atur={atur} tutup={()=>setBuka()} ubah={()=>setForm({siswa:semua.find(s=>s.id===buka)})}
       hapus={async()=>{const p=await hapusSiswa(semua.find(s=>s.id===buka));if(p){setMsg(p);setBuka();await muat()}}}/>}
     {form&&<FormSiswa siswa={form.siswa} me={me} groups={groups} tutup={()=>setForm()} selesai={muat}/>}

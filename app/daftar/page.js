@@ -2,10 +2,10 @@
 import {tunggu} from '../loading-layar';
 import {useEffect,useState} from 'react';
 export default function Daftar(){
-  const [groups,setGroups]=useState([]),[msg,setMsg]=useState('');
+  const [groups,setGroups]=useState([]),[msg,setMsg]=useState(''),[peran,setPeran]=useState('');
   useEffect(()=>{fetch('/api/daftar').then(r=>r.json()).then(j=>Array.isArray(j)?setGroups(j):setMsg(j.error)).catch(()=>setMsg('Gagal memuat kelompok'))},[]);
   async function submit(e){
-    e.preventDefault(); const form=e.target,data=Object.fromEntries(new FormData(form));
+    e.preventDefault(); const form=e.target,data={...Object.fromEntries(new FormData(form)),peran};
     await tunggu('Mengirim pendaftaran…',async()=>{try{
       const r=await fetch('/api/daftar',{method:'POST',body:JSON.stringify(data)});
       const j=await r.json();
@@ -13,7 +13,12 @@ export default function Daftar(){
       setMsg(r.ok?'Pendaftaran terkirim. Tunggu persetujuan.':j.error);
     }catch{setMsg('Gagal terhubung ke server')}});
   }
-  return <div className="auth"><form onSubmit={submit}><h1>Daftar Guru</h1>
+  if(!peran) return <div className="auth"><form onSubmit={e=>e.preventDefault()}><h1>Daftar akun</h1>
+    <p>Daftar sebagai</p>
+    <button type="button" className="btn lebar" onClick={()=>setPeran('kepsek')}>Kepala Sekolah</button>
+    <p/><button type="button" className="btn lebar" onClick={()=>setPeran('guru')}>Guru</button>
+    <p><a href="/">Kembali ke login</a></p></form></div>;
+  return <div className="auth"><form onSubmit={submit}><h1>Daftar {peran==='kepsek'?'Kepala Sekolah':'Guru'}</h1>
     <input name="nama" placeholder="Nama lengkap" required/>
     <input name="username" placeholder="Username" required/>
     <input name="password" type="password" placeholder="Password (min. 8)" minLength={8} required/>

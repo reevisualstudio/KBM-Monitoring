@@ -20,5 +20,5 @@ export default function Login(){
     <input name="username" placeholder="Username" required/>
     <input name="password" type="password" placeholder="Password" required/>
     <button className="btn">Masuk</button><p className="msg" role="alert">{msg}</p>
-    <a href="/daftar">Daftar sebagai Guru</a></form></div>
+    <a href="/daftar">Daftar akun</a></form></div>
 }

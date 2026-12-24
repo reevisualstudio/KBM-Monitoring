@@ -15,8 +15,8 @@ function Isi(){
   useEffect(()=>{muat()},[]);
   async function putuskan(id,status){
     if(status==='rejected'&&!confirm('Tolak pendaftaran ini?')) return;
-    await tunggu(status==='approved'?'Menyetujui guru…':'Menolak pendaftaran…',async()=>{
-      try{await api({aksi:'putuskan',id,status});setMsg(status==='approved'?'Guru disetujui':'Guru ditolak');await muat()}catch(x){setMsg(x.message)}
+    await tunggu(status==='approved'?'Menyetujui akun…':'Menolak pendaftaran…',async()=>{
+      try{await api({aksi:'putuskan',id,status});setMsg(status==='approved'?'Akun disetujui':'Akun ditolak');await muat()}catch(x){setMsg(x.message)}
     });
   }
   async function buat(e){
@@ -30,7 +30,7 @@ function Isi(){
       <section className="panel"><h2>Menunggu persetujuan{d&&` (${d.antre.length})`}</h2>
         {!d&&<p>Memuat…</p>}{d&&!d.antre.length&&<p>Belum ada pendaftar.</p>}
         <div className="daftar">{d?.antre.map(g=><div className="baris" key={g.id}>
-          <div className="info"><b>{g.full_name}</b><small>{g.username} | {g.groups?.name} | {g.phone}</small></div>
+          <div className="info"><b>{g.full_name}</b><small>{g.role==='kepsek'?'Kepala Sekolah':'Guru'} | {g.username} | {g.groups?.name} | {g.phone}</small></div>
           <div className="aksi"><button className="btn" onClick={()=>putuskan(g.id,'approved')}>Setujui</button>
           <button className="btn garis" onClick={()=>putuskan(g.id,'rejected')}>Tolak</button></div></div>)}</div></section>
       {d?.role==='admin'&&<form className="panel" onSubmit={buat}><h2>Buat akun Kepala Sekolah</h2>

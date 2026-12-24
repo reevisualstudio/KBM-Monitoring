@@ -22,8 +22,8 @@ function Isi({me}){
   if(me.role!=='admin') return <p>Khusus Admin Desa.</p>;
   return <><h1>Kelompok</h1><p className="msg">{msg}</p>
     <form className="panel sebaris" onSubmit={tambah}><input name="nama" placeholder="Nama kelompok baru" required/><button className="btn">Tambah</button></form>
-    <section className="panel"><h2>Daftar kelompok ({list.length})</h2><div className="daftar">{list.map(g=><div className="baris" key={g.id}>
-      <i className="avatar"><Ikon n="masjid"/></i><div className="info"><b>{g.name}</b></div><div className="aksi">
-      <button className="btn garis" onClick={()=>ubah(g)}>Ubah nama</button><button className="btn garis bahaya" onClick={()=>hapus(g)}>Hapus</button></div></div>)}</div></section></>
+    <section className="panel"><h2>Daftar kelompok ({list.length})</h2><div className="tabel"><table><thead><tr><th>Kelompok</th><th>Aksi</th></tr></thead><tbody>{list.map(g=><tr key={g.id}>
+      <td><div className="aksi"><i className="avatar"><Ikon n="masjid"/></i><b>{g.name}</b></div></td><td><div className="aksi">
+      <button className="btn garis" onClick={()=>ubah(g)}>Ubah nama</button><button className="btn garis bahaya" onClick={()=>hapus(g)}>Hapus</button></div></td></tr>)}</tbody></table></div></section></>
 }
 export default function P(){return <Shell aktif="/kelompok">{me=><Isi me={me}/>}</Shell>}

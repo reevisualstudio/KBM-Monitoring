@@ -1,4 +1,5 @@
 'use client';
+import {tanya} from '../konfirmasi';
 import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
@@ -57,7 +58,7 @@ function Isi({me}){
   async function simpan(e){
     e.preventDefault();
     const kosong=pop.murid.filter(m=>!isi[m.id].s).length;
-    if(kosong&&!confirm(kosong+' murid belum diabsen dan akan dicatat Alpa. Lanjutkan?')) return;
+    if(kosong&&!await tanya(kosong+' murid belum diabsen dan akan dicatat Alpa. Lanjutkan?')) return;
     const baris=pop.murid.map(m=>({kegiatan_id:pop.id,student_id:m.id,status:isi[m.id].s||'A',nilai:isi[m.id].n===''?null:Number(isi[m.id].n)}));
     await tunggu('Menyimpan absensi dan nilai…',async()=>{
       const {error}=await db().from('presensi').upsert(baris,{onConflict:'kegiatan_id,student_id'});

@@ -1,4 +1,5 @@
 'use client';
+import {tanya} from '../konfirmasi';
 import {tunggu} from '../loading-layar';
 import {useEffect,useState} from 'react';
 import {db} from '../client';
@@ -14,7 +15,7 @@ function Isi(){
   const muat=()=>api().then(setD).catch(x=>setMsg(x.message));
   useEffect(()=>{muat()},[]);
   async function putuskan(id,status){
-    if(status==='rejected'&&!confirm('Tolak pendaftaran ini?')) return;
+    if(status==='rejected'&&!await tanya('Tolak pendaftaran ini?')) return;
     await tunggu(status==='approved'?'Menyetujui akun…':'Menolak pendaftaran…',async()=>{
       try{await api({aksi:'putuskan',id,status});setMsg(status==='approved'?'Akun disetujui':'Akun ditolak');await muat()}catch(x){setMsg(x.message)}
     });

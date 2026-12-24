@@ -1,4 +1,5 @@
 'use client';
+import {tanya} from './konfirmasi';
 import {useEffect,useState} from 'react';
 import QRCode from 'qrcode';
 import {db} from './client';
@@ -38,7 +39,7 @@ export function ProfilSiswa({siswa:s,atur,tutup,ubah,hapus}){
 export const pesanSiswa=e=>e.code==='PGRST202'?'Jalankan dulu file 003_pindah_hapus.sql di Supabase'
   :e.code==='23503'?'Tidak bisa dihapus: murid sudah punya riwayat absen, nilai, atau rapor':e.message;
 export async function hapusSiswa(s){
-  if(!confirm('Hapus '+s.full_name+' dari database? Data tidak bisa dikembalikan.')) return;
+  if(!await tanya('Hapus '+s.full_name+' dari database? Data tidak bisa dikembalikan.',{ya:'Ya, hapus',bahaya:true})) return;
   return tunggu('Menghapus murid…',async()=>{
     const {error}=await db().rpc('hapus_siswa',{s:s.id});
     return error?pesanSiswa(error):'Murid dihapus';

@@ -1,4 +1,5 @@
 'use client';
+import {tanya} from '../konfirmasi';
 import {tunggu} from '../loading-layar';
 import {useEffect,useState} from 'react';
 import {db} from '../client';
@@ -17,8 +18,8 @@ function Isi({me}){
       if(!error) form.reset(); await selesai(error,'Kelompok ditambahkan');
     });
   }
-  async function ubah(g){const name=prompt('Nama kelompok',g.name)?.trim(); if(name) await tunggu('Menyimpan…',async()=>selesai((await db().from('groups').update({name}).eq('id',g.id)).error,'Disimpan'))}
-  async function hapus(g){if(confirm('Hapus kelompok '+g.name+'?')) await tunggu('Menghapus…',async()=>selesai((await db().from('groups').delete().eq('id',g.id)).error,'Dihapus'))}
+  async function ubah(g){const name=(await tanya('Nama kelompok',{isi:g.name,ya:'Simpan'})||'').trim(); if(name) await tunggu('Menyimpan…',async()=>selesai((await db().from('groups').update({name}).eq('id',g.id)).error,'Disimpan'))}
+  async function hapus(g){if(await tanya('Hapus kelompok '+g.name+'?',{ya:'Ya, hapus',bahaya:true})) await tunggu('Menghapus…',async()=>selesai((await db().from('groups').delete().eq('id',g.id)).error,'Dihapus'))}
   if(me.role!=='admin') return <p>Khusus Admin Desa.</p>;
   return <><h1>Kelompok</h1><p className="msg">{msg}</p>
     <form className="panel sebaris" onSubmit={tambah}><input name="nama" placeholder="Nama kelompok baru" required/><button className="btn">Tambah</button></form>

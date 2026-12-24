@@ -1,6 +1,8 @@
 // PDF absen bulanan: satu lembar A4 mendatar per kelas per bulan
 import {db} from './client';
-import {pdfBaru,muat} from './pdf';
+import autoTable from 'jspdf-autotable';
+import {pdfBaru} from './pdf';
+import {beritahu} from './konfirmasi';
 const HARI=['MIN','SEN','SEL','RAB','KAM','JUM','SAB'];
 const KODE=['H','A','I','S'], TEKS={H:'TRUE',A:'FALSE',I:'IZIN',S:'SAKIT'};
 const WARNA=[[66,133,244],[234,67,53],[251,188,4],[150,150,150]];
@@ -14,7 +16,7 @@ async function semua(buat){
   }
 }
 export async function unduhAbsen(me,dari,sampai){
-  if(!dari||!sampai||dari>sampai) return alert('Isi tanggal dengan benar');
+  if(!dari||!sampai||dari>sampai) return beritahu('Isi tanggal dengan benar');
   const c=db();
   const keg=()=>{let q=c.from('kegiatan').select('id,tanggal,class_id,material_id,presensi(student_id,status,nilai,students(full_name))').lte('tanggal',sampai).order('tanggal').order('id');
     return me.role==='guru'?q.eq('guru_id',me.id):q};
@@ -22,9 +24,8 @@ export async function unduhAbsen(me,dari,sampai){
     semua(()=>c.from('classes').select('id,name,groups(name),class_students(student_id,end_date,students(full_name))').order('name').order('id')),
     semua(()=>c.from('materials').select('id,material_classes(class_id)').order('id'))]);
   const periode=riwayat.filter(k=>k.tanggal>=dari);
-  if(!periode.length) return alert('Belum ada kegiatan pada tanggal tersebut');
+  if(!periode.length) return beritahu('Belum ada kegiatan pada tanggal tersebut');
   const doc=await pdfBaru({unit:'mm',format:'a4',orientation:'landscape'});
-  await muat('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
   let halaman=0;
   for(const bulan of [...new Set(periode.map(k=>k.tanggal.slice(0,7)))]) for(const kl of kelas){
     const kg=periode.filter(k=>k.class_id===kl.id&&k.tanggal.startsWith(bulan));
@@ -63,7 +64,7 @@ export async function unduhAbsen(me,dari,sampai){
     const kolom={0:{cellWidth:7},1:{cellWidth:42,halign:'left',fontSize:7}};
     for(let i=0;i<9;i++) kolom[2+tanggal.length+i]={cellWidth:i<4?9.5:11};
     doc.setFontSize(11); doc.text('ABSEN KEHADIRAN '+kl.name+(kl.groups?.name?', '+kl.groups.name:''),8,10);
-    doc.autoTable({startY:13,margin:{left:8,right:8},theme:'grid',columnStyles:kolom,
+    autoTable(doc,{startY:13,margin:{left:8,right:8},theme:'grid',columnStyles:kolom,
       styles:{fontSize:tanggal.length>25?3.8:4.6,halign:'center',valign:'middle',cellPadding:.5,lineColor:0,lineWidth:.15,textColor:0,minCellHeight:5.5},
       headStyles:{fillColor:255,textColor:0,fontStyle:'bold',fontSize:5},footStyles:{fillColor:255,textColor:0,fontSize:5},
       showFoot:'lastPage',
@@ -89,6 +90,6 @@ export async function unduhAbsen(me,dari,sampai){
       doc.text(persen(total[i],n),x+4.5,g+44-p*38,{align:'center'}); doc.text(label,x+4.5,g+51,{align:'center'});
     });
   }
-  if(!halaman) return alert('Belum ada kegiatan yang bisa ditampilkan');
+  if(!halaman) return beritahu('Belum ada kegiatan yang bisa ditampilkan');
   doc.save('Absen '+dari+' sampai '+sampai+'.pdf');
 }

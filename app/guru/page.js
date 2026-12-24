@@ -1,6 +1,7 @@
 'use client';
+import {tanya} from '../konfirmasi';
 import {useEffect,useState} from 'react';
-import {db} from '../client';
+import {db,segarkan} from '../client';
 import Shell from '../shell';
 import Modal from '../modal';
 import Ikon from '../ikon';
@@ -25,7 +26,7 @@ function ProfilGuru({g,tutup}){
   });
   const tugaskan=class_id=>class_id&&jalankan('Menugaskan kelas…',()=>db().from('teacher_classes').insert({class_id,teacher_id:g.id}),'Kelas ditambahkan');
   const tambah=student_id=>jalankan('Menambahkan murid…',()=>db().from('class_students').insert({group_id:g.group_id,class_id:kid,student_id}),'Murid ditambahkan');
-  const keluarkan=m=>confirm('Keluarkan '+m.full_name+' dari kelas ini? Datanya tetap tersimpan.')&&jalankan('Mengeluarkan murid…',
+  const keluarkan=async m=>await tanya('Keluarkan '+m.full_name+' dari kelas ini? Datanya tetap tersimpan.')&&jalankan('Mengeluarkan murid…',
     ()=>db().from('class_students').update({end_date:new Date().toLocaleDateString('en-CA')}).eq('student_id',m.id).is('end_date',null),'Murid dikeluarkan');
   const anggota=d?.siswa.filter(m=>kid&&kelasAktif(m)?.class_id===kid)||[];
   const bebas=d?.siswa.filter(m=>!kelasAktif(m)&&m.full_name.toLowerCase().includes(cari.toLowerCase()))||[];
@@ -49,13 +50,14 @@ function ProfilGuru({g,tutup}){
     </>}
   </Modal>;
 }
-function Daftar({judul,orang,kelas,klik}){
+function Daftar({judul,orang,kelas,klik,hapus}){
   return <section className="panel"><h2>{judul} ({orang.length})</h2>
     {!orang.length&&<p>Belum ada data.</p>}
     <div className="daftar gulung">{orang.map(o=><div className="baris" key={o.id}>{klik&&<i className="avatar"><Ikon n="profil" s={20}/></i>}<div className="info"><b>{o.full_name}</b>
       <small>{[o.username,o.groups?.name,o.phone].filter(Boolean).join(' | ')}</small>
       {kelas&&<small>Kelas: {o.teacher_classes.map(t=>t.classes?.name).join(', ')||'belum ada'}</small>}</div>
       {klik&&<button className="btn garis" onClick={()=>klik(o)}>Profil</button>}
+      <button className="btn garis bahaya" onClick={()=>hapus(o)}>Hapus</button>
       {o.phone&&<a href={'tel:'+o.phone}>Telepon</a>}</div>)}</div></section>;
 }
 function Isi({me}){
@@ -65,13 +67,25 @@ function Isi({me}){
       .in('role',['guru','kepsek']).eq('status','approved').order('full_name');
     if(me.role==='kepsek') q=q.eq('group_id',me.group_id).eq('role','guru');
     q.then(r=>{if(r.error) setMsg(r.error.message); setList(r.data||[])})},[versi]);
+  async function hapus(o){
+    if(!await tanya('Hapus akun '+o.full_name+'?',{ya:'Ya, hapus',bahaya:true})) return;
+    await tunggu('Menghapus akun…',async()=>{
+      try{
+        const {data:{session}}=await db().auth.getSession();
+        const r=await fetch('/api/kelola',{method:'POST',headers:{Authorization:`Bearer ${session?.access_token}`},body:JSON.stringify({aksi:'hapus',id:o.id})});
+        const j=await r.json(); if(!r.ok) throw new Error(j.error);
+        setMsg(j.nonaktif?'Akun dinonaktifkan. Riwayatnya tetap disimpan.':'Akun dihapus');
+        segarkan(); setVersi(v=>v+1);
+      }catch(x){setMsg(x.message)}
+    });
+  }
   if(me.role==='guru') return <p>Khusus Admin dan Kepala Sekolah.</p>;
   const cocok=r=>(list||[]).filter(o=>o.role===r&&o.full_name.toLowerCase().includes(cari.toLowerCase()));
   return <><h1>Daftar guru</h1><p className="msg" role="alert">{msg}</p>
     <input placeholder="Cari nama…" aria-label="Cari nama" value={cari} onChange={e=>setCari(e.target.value)}/>
     {!list?<p>Memuat…</p>:<div className={me.role==='admin'?'belah rata':''}>
-      <Daftar judul="Guru" orang={cocok('guru')} kelas klik={setPilih}/>
-      {me.role==='admin'&&<Daftar judul="Kepala Sekolah" orang={cocok('kepsek')}/>}</div>}
+      <Daftar judul="Guru" orang={cocok('guru')} kelas klik={setPilih} hapus={hapus}/>
+      {me.role==='admin'&&<Daftar judul="Kepala Sekolah" orang={cocok('kepsek')} hapus={hapus}/>}</div>}
     {pilih&&<ProfilGuru g={pilih} tutup={()=>{setPilih();setVersi(v=>v+1)}}/>}</>
 }
 export default function P(){return <Shell aktif="/guru">{me=><Isi me={me}/>}</Shell>}

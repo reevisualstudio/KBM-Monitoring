@@ -37,6 +37,25 @@ export async function POST(req){
     }
     return Response.json({ok:true});
   }
+  if(b.aksi==='hapus'){
+    let q=db.from('profiles').select('id').eq('id',b.id).in('role',me.role==='admin'?['guru','kepsek']:['guru']);
+    if(me.role==='kepsek') q=q.eq('group_id',me.group_id);
+    const {data:t}=await q.maybeSingle();
+    if(!t) return gagal('Akun tidak ditemukan atau Anda tidak berwenang',404);
+    const tc=await db.from('teacher_classes').delete().eq('teacher_id',b.id);
+    if(tc.error) return gagal(tc.error.message);
+    const p=await db.from('profiles').delete().eq('id',b.id);
+    if(p.error){
+      if(p.error.code!=='23503') return gagal(p.error.message);
+      // punya riwayat: akun dikunci dan disembunyikan, laporan tetap utuh
+      const k=await db.auth.admin.updateUserById(b.id,{ban_duration:'876000h'});
+      if(k.error) return gagal(k.error.message);
+      const u=await db.from('profiles').update({status:'rejected'}).eq('id',b.id);
+      return u.error?gagal(u.error.message):Response.json({ok:true,nonaktif:true});
+    }
+    const a=await db.auth.admin.deleteUser(b.id);
+    return a.error?gagal(a.error.message):Response.json({ok:true});
+  }
   if(me.role!=='admin') return gagal('Hanya Admin',403);
   const u=(b.username||'').trim().toLowerCase();
   if(!b.nama||!b.group||!/^[a-z0-9._]{3,30}$/.test(u)||!(b.password?.length>=8)) return gagal('Data belum lengkap atau tidak valid');

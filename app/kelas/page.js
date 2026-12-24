@@ -1,4 +1,5 @@
 'use client';
+import {tanya} from '../konfirmasi';
 import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
@@ -47,9 +48,9 @@ function Isi({me}){
 
   const buatKelas=e=>{const name=nama(e);jalankan('Membuat kelas…',()=>db().from('classes').insert({group_id:gid,name}),'Kelas dibuat',tutup)};
   const ubahKelas=e=>{const name=nama(e);jalankan('Menyimpan…',()=>db().from('classes').update({name}).eq('id',kid),'Disimpan',tutup)};
-  const hapusKelas=()=>confirm('Hapus kelas '+dipilih.name+'?')&&jalankan('Menghapus kelas…',()=>db().from('classes').delete().eq('id',kid),'Kelas dihapus',()=>setDetail(false));
+  const hapusKelas=async()=>await tanya('Hapus kelas '+dipilih.name+'?',{ya:'Ya, hapus',bahaya:true})&&jalankan('Menghapus kelas…',()=>db().from('classes').delete().eq('id',kid),'Kelas dihapus',()=>setDetail(false));
   const masukkan=student_id=>jalankan('Menambahkan murid…',()=>db().from('class_students').insert({group_id:gid,class_id:kid,student_id}),'Murid ditambahkan');
-  const keluarkan=s=>confirm('Keluarkan '+s.full_name+' dari kelas? Datanya tetap tersimpan.')&&jalankan('Mengeluarkan murid…',
+  const keluarkan=async s=>await tanya('Keluarkan '+s.full_name+' dari kelas? Datanya tetap tersimpan.')&&jalankan('Mengeluarkan murid…',
     ()=>db().from('class_students').update({end_date:new Date().toISOString().slice(0,10)}).eq('student_id',s.id).is('end_date',null),'Murid dikeluarkan',()=>setTandai(v=>v.filter(x=>x!==s.id)));
   const pindah=tujuan=>jalankan('Memindahkan murid…',()=>db().rpc('pindah_siswa',{ids:tandai,tujuan}),tandai.length+' murid dipindahkan',()=>{setTandai([]);tutup()});
   const hapusMurid=async s=>{const p=await hapusSiswa(s);if(p){setMsg(p);setProfil();setTandai(v=>v.filter(x=>x!==s.id));await muat()}};
@@ -76,7 +77,7 @@ function Isi({me}){
       {atur&&<section className="panel"><div className="judul"><h2>Guru ({tugasKelas.length})</h2>{plus('guru','Tambah guru')}</div>
         {!tugasKelas.length&&<p>Belum ada guru.</p>}
         <div className="daftar">{tugasKelas.map(t=><div className="baris" key={t.id}><div className="info"><b>{guru.find(g=>g.id===t.teacher_id)?.full_name}</b></div>
-          {ikon('keluar','Lepas guru',()=>confirm('Lepas guru dari kelas?')&&jalankan('Melepas guru…',()=>db().from('teacher_classes').delete().eq('id',t.id),'Guru dilepas'))}</div>)}</div></section>}
+          {ikon('keluar','Lepas guru',async()=>await tanya('Lepas guru dari kelas?')&&jalankan('Melepas guru…',()=>db().from('teacher_classes').delete().eq('id',t.id),'Guru dilepas'))}</div>)}</div></section>}
       <section className="panel"><div className="judul"><h2>{dipilih.name} ({anggota.length})</h2>{atur&&<div className="aksi">
           {tandai.length>0&&<button className="btn" onClick={()=>buka('pindah')}>Pindah kelas ({tandai.length})</button>}
           {ikon('edit','Ubah nama kelas',()=>buka('nama'))}{ikon('sampah','Hapus kelas',hapusKelas,true)}{plus('murid','Tambah murid')}</div>}</div>

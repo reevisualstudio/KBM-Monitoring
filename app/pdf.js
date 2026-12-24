@@ -1,17 +1,14 @@
-// Pustaka PDF dimuat hanya saat dibutuhkan agar aplikasi tetap ringan
-const janji={};
-export const muat=src=>janji[src]??=new Promise((ok,gagal)=>{const s=document.createElement('script');s.src=src;s.onload=ok;
-  s.onerror=()=>{delete janji[src];s.remove();gagal(new Error('Pembuat PDF gagal dimuat, cek internet'))};document.head.appendChild(s)});
+// Pustaka PDF terpasang di aplikasi (lihat package.json), dimuat saat dibutuhkan
+import autoTable from 'jspdf-autotable';
 export async function pdfBaru(opsi){
-  await muat('https://cdn.jsdelivr.net/npm/jspdf@4.0.0/dist/jspdf.umd.min.js');
-  return new window.jspdf.jsPDF(opsi);
+  const {jsPDF}=await import('jspdf');
+  return new jsPDF(opsi);
 }
 export async function unduhLaporan(el,judul,periode){
   const doc=await pdfBaru({unit:'mm',format:'a4'});
-  await muat('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
   doc.setFontSize(16); doc.text(judul,14,16); doc.setFontSize(10); doc.text(periode,14,22);
   let y=30;
-  const tabel=o=>{doc.autoTable({startY:y,theme:'grid',styles:{fontSize:8},headStyles:{fillColor:[29,107,79]},...o});y=doc.lastAutoTable.finalY+5};
+  const tabel=o=>{autoTable(doc,{startY:y,theme:'grid',styles:{fontSize:8},headStyles:{fillColor:[29,107,79]},...o});y=doc.lastAutoTable.finalY+5};
   for(const bagian of el.querySelectorAll('section.panel')){
     const h=bagian.querySelector('h2');
     if(h){if(y>260){doc.addPage();y=16} doc.setFontSize(12); doc.text(h.textContent,14,y+3); y+=7}

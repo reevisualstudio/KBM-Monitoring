@@ -1,4 +1,5 @@
 'use client';
+import {tanya} from '../konfirmasi';
 import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
@@ -54,7 +55,7 @@ function Isi({me}){
     });
   }
   async function hapus(m){
-    if(!confirm('Hapus materi '+m.title+'?')) return;
+    if(!await tanya('Hapus materi '+m.title+'?',{ya:'Ya, hapus',bahaya:true})) return;
     await tunggu('Menghapus materi…',async()=>{
       const {error}=await db().from('materials').delete().eq('id',m.id);
       setMsg(error?(error.code==='23503'?'Tidak bisa dihapus: materi sudah punya nilai':error.message):'Materi dihapus'); await muat();

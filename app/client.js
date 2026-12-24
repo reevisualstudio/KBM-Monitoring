@@ -2,6 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 let c; // satu koneksi dipakai ulang
 // Simpan hasil baca 30 detik agar pindah menu terasa cepat; dikosongkan setiap ada perubahan data
 const cache=new Map();
+export const segarkan=()=>cache.clear();
 async function cepat(url,init={}){
   const m=(init.method||'GET').toUpperCase(), u=String(url);
   if(m!=='GET'){

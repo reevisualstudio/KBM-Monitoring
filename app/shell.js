@@ -35,8 +35,9 @@ export default function Shell({aktif,children}){
   if(me.role!=='guru') menu.push(['/guru','guru','Guru']);
   if(me.role!=='guru') menu.push(['/materi','buku','Materi']);
   if(me.role==='admin') menu.push(['/kelompok','peta','Kelompok']);
-  if(me.role==='guru') menu.push(['/kegiatan','tambah','Kegiatan']);
-  menu.push(me.role==='guru'?['/kehadiran','kalender','Kehadiran']:['/rekap','kalender','Rekap']);
+  if(me.role!=='kepsek') menu.push(['/kegiatan','tambah','Kegiatan']);
+  if(me.role!=='kepsek') menu.push(['/kehadiran','kalender','Kehadiran']);
+  if(me.role!=='guru') menu.push(['/rekap','kalender','Rekap']);
   if(me.role!=='guru') menu.push(['/raport','raport','Raport']);
   if(me.role!=='guru') menu.push(['/qr','qr','QR Code']);
   menu.push(['/bantuan','bantuan','Bantuan']);

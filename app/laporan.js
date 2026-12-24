@@ -18,15 +18,15 @@ function useAmbil(buat,deps){
     return()=>{batal=true}},deps);
   return [d,<>{msg&&<p className="msg" role="alert">{msg}</p>}{!d&&<div className="tunggu"><span className="putar"/></div>}</>];
 }
-export function Kehadiran({me,dari,sampai}){
+export function Kehadiran({me,dari,sampai,ids,hapus,versi}){
   const [d,status]=useAmbil(()=>{
     let q=db().from('kegiatan').select('id,nama,tanggal,class_id,classes(name,groups(name)),profiles(full_name),presensi(student_id,status,students(full_name))')
       .gte('tanggal',dari||'1900-01-01').lte('tanggal',sampai||'2999-12-31').order('tanggal');
     if(me.role==='guru') q=q.eq('guru_id',me.id);
     return Promise.all([q]);
-  },[dari,sampai]);
+  },[dari,sampai,versi]);
   const kelas={};
-  for(const k of d?.[0]||[]){
+  for(const k of (d?.[0]||[]).filter(k=>!ids||ids.includes(k.class_id))){
     const x=kelas[k.class_id]??={nama:[k.classes?.name,k.classes?.groups?.name].filter(Boolean).join(', '),keg:[],murid:{},h:0,n:0};
     x.keg.push(k);
     for(const p of k.presensi){
@@ -34,12 +34,12 @@ export function Kehadiran({me,dari,sampai}){
       s[p.status]++; x.n++; if(p.status==='H') x.h++;
     }
   }
-  return <>{status}{d&&!d[0].length&&<p>Tidak ada kegiatan pada tanggal tersebut.</p>}
+  return <>{status}{d&&!Object.keys(kelas).length&&<p>Tidak ada kegiatan pada tanggal tersebut.</p>}
     {Object.entries(kelas).map(([id,x])=><section className="panel" key={id}><h2>{x.nama}: {persen(x.h,x.n)}% hadir</h2>
       <div className="tabel"><table><thead><tr><th>Nama murid</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>%</th></tr></thead>
         <tbody>{Object.entries(x.murid).map(([i,s])=><tr key={i}><td>{s.nama}</td><td>{s.H}</td><td>{s.I}</td><td>{s.S}</td><td>{s.A}</td><td>{persen(s.H,s.H+s.I+s.S+s.A)}%</td></tr>)}</tbody></table></div>
       <h3>Kegiatan yang dilaporkan</h3>
-      {x.keg.map(k=><div className="baris" key={k.id}><div className="info"><b>{k.nama}</b><small>{tgl(k.tanggal)} | {k.profiles?.full_name} | {k.presensi.filter(p=>p.status==='H').length} dari {k.presensi.length} hadir</small></div></div>)}
+      {x.keg.map(k=><div className="baris" key={k.id}><div className="info"><b>{k.nama}</b><small>{tgl(k.tanggal)} | {k.profiles?.full_name} | {k.presensi.filter(p=>p.status==='H').length} dari {k.presensi.length} hadir</small></div>{hapus&&<button className="btn garis bahaya" onClick={()=>hapus(k)}>Hapus</button>}</div>)}
     </section>)}</>;
 }
 export function Target({dari,sampai}){

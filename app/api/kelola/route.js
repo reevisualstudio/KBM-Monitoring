@@ -37,6 +37,17 @@ export async function POST(req){
     }
     return Response.json({ok:true});
   }
+  if(b.aksi==='username'){
+    if(me.role!=='admin') return gagal('Hanya Admin',403);
+    const u=(b.username||'').trim().toLowerCase();
+    if(!/^[a-z0-9._]{3,30}$/.test(u)) return gagal('Username 3-30 huruf kecil, angka, titik, atau garis bawah');
+    const {data:lama}=await db.from('profiles').select('username').eq('id',b.id).single();
+    const a=await db.auth.admin.updateUserById(b.id,{email:`${u}@kbm.example.com`,email_confirm:true});
+    if(a.error) return gagal(a.error.message);
+    const p=await db.from('profiles').update({username:u}).eq('id',b.id);
+    if(p.error){await db.auth.admin.updateUserById(b.id,{email:`${lama.username}@kbm.example.com`,email_confirm:true});return gagal(p.error.message)}
+    return Response.json({ok:true});
+  }
   if(b.aksi==='hapus'){
     let q=db.from('profiles').select('id').eq('id',b.id).in('role',me.role==='admin'?['guru','kepsek']:['guru']);
     if(me.role==='kepsek') q=q.eq('group_id',me.group_id);

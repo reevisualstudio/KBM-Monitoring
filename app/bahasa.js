@@ -1,0 +1,4 @@
+const EN={Beranda:'Home',Kelas:'Classes',Siswa:'Students',Setujui:'Approvals',Guru:'Teachers',Materi:'Lessons',Kelompok:'Groups',Kegiatan:'Activities',Kehadiran:'Attendance',Rekap:'Reports',Bantuan:'Help',Profil:'Profile',Keluar:'Sign out',
+'Pengaturan akun':'Account settings','Foto profil':'Profile photo','Nama lengkap':'Full name','Username (hanya Admin yang bisa mengubah)':'Username (only Admin can change it)','Nomor WhatsApp':'WhatsApp number',Bahasa:'Language',Tampilan:'Appearance',Terang:'Light',Gelap:'Dark',Simpan:'Save',
+'Kirim kendala':'Report a problem',Kendala:'Problem',Kronologi:'What happened',Kirim:'Send','Pesan masuk':'Inbox','Riwayat saya':'My reports',Balas:'Reply','Balasan Admin':'Admin reply','Menunggu balasan':'Waiting for reply','Belum ada pesan.':'No messages yet.'};
+export const t=(bahasa,s)=>bahasa==='en'?EN[s]||s:s;

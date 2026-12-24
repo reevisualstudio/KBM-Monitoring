@@ -16,9 +16,10 @@ export async function kartu(s,token){
   x.fillStyle='#fff'; x.fillRect(0,0,W,H);
   x.fillStyle='#1d6b4f'; x.fillRect(0,0,W,270); x.fillRect(0,H-190,W,190);
   x.fillStyle='#d9a441'; x.fillRect(0,270,W,10); x.fillRect(0,H-200,W,10);
-  // ikon masjid; bagian atas dibiarkan kosong untuk lubang lanyard
-  x.save(); x.translate(W/2-42,48); x.scale(3.5,3.5); x.strokeStyle='#fff'; x.lineWidth=1.5; x.lineJoin='round';
-  x.stroke(new Path2D('M2 21h20M6 21v-7h12v7M6 14c0-4 4-4 6-7 2 3 6 3 6 7M12 7V3M10 21v-3a2 2 0 014 0v3M3 21V9l1-2 1 2v12M19 21V9l1-2 1 2v12')); x.restore();
+  // logo KBM kecil; bagian paling atas kosong untuk lubang lanyard
+  const logo=new Image(); logo.src='/logo.png'; await logo.decode();
+  x.fillStyle='#fff'; x.beginPath(); x.arc(W/2,92,52,0,Math.PI*2); x.fill();
+  x.drawImage(logo,W/2-42,50,84,84);
   tulis(x,s.full_name,198,44,'#fff');
   const q=document.createElement('canvas');
   await QRCode.toCanvas(q,token,{width:420,margin:1,errorCorrectionLevel:'Q'});

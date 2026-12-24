@@ -50,13 +50,14 @@ function ProfilGuru({g,tutup}){
     </>}
   </Modal>;
 }
-function Daftar({judul,orang,kelas,klik,hapus}){
+function Daftar({judul,orang,kelas,klik,hapus,ubah}){
   return <section className="panel"><h2>{judul} ({orang.length})</h2>
     {!orang.length&&<p>Belum ada data.</p>}
     <div className="daftar gulung">{orang.map(o=><div className="baris" key={o.id}>{klik&&<i className="avatar"><Ikon n="profil" s={20}/></i>}<div className="info"><b>{o.full_name}</b>
       <small>{[o.username,o.groups?.name,o.phone].filter(Boolean).join(' | ')}</small>
       {kelas&&<small>Kelas: {o.teacher_classes.map(t=>t.classes?.name).join(', ')||'belum ada'}</small>}</div>
       {klik&&<button className="btn garis" onClick={()=>klik(o)}>Profil</button>}
+      {ubah&&<button className="btn garis" onClick={()=>ubah(o)}>Ubah username</button>}
       <button className="btn garis bahaya" onClick={()=>hapus(o)}>Hapus</button>
       {o.phone&&<a href={'tel:'+o.phone}>Telepon</a>}</div>)}</div></section>;
 }
@@ -67,6 +68,18 @@ function Isi({me}){
       .in('role',['guru','kepsek']).eq('status','approved').order('full_name');
     if(me.role==='kepsek') q=q.eq('group_id',me.group_id).eq('role','guru');
     q.then(r=>{if(r.error) setMsg(r.error.message); setList(r.data||[])})},[versi]);
+  async function ubah(o){
+    const username=await tanya('Username baru untuk '+o.full_name,{isi:o.username,ya:'Simpan'});
+    if(!username) return;
+    await tunggu('Menyimpan…',async()=>{
+      try{
+        const {data:{session}}=await db().auth.getSession();
+        const r=await fetch('/api/kelola',{method:'POST',headers:{Authorization:`Bearer ${session?.access_token}`},body:JSON.stringify({aksi:'username',id:o.id,username})});
+        const j=await r.json(); if(!r.ok) throw new Error(j.error);
+        setMsg('Username diubah'); segarkan(); setVersi(v=>v+1);
+      }catch(x){setMsg(x.message)}
+    });
+  }
   async function hapus(o){
     if(!await tanya('Hapus akun '+o.full_name+'?',{ya:'Ya, hapus',bahaya:true})) return;
     await tunggu('Menghapus akun…',async()=>{
@@ -84,8 +97,8 @@ function Isi({me}){
   return <><h1>Daftar guru</h1><p className="msg" role="alert">{msg}</p>
     <input placeholder="Cari nama…" aria-label="Cari nama" value={cari} onChange={e=>setCari(e.target.value)}/>
     {!list?<p>Memuat…</p>:<div className={me.role==='admin'?'belah rata':''}>
-      <Daftar judul="Guru" orang={cocok('guru')} kelas klik={setPilih} hapus={hapus}/>
-      {me.role==='admin'&&<Daftar judul="Kepala Sekolah" orang={cocok('kepsek')} hapus={hapus}/>}</div>}
+      <Daftar judul="Guru" orang={cocok('guru')} kelas klik={setPilih} hapus={hapus} ubah={me.role==='admin'?ubah:undefined}/>
+      {me.role==='admin'&&<Daftar judul="Kepala Sekolah" orang={cocok('kepsek')} hapus={hapus} ubah={me.role==='admin'?ubah:undefined}/>}</div>}
     {pilih&&<ProfilGuru g={pilih} tutup={()=>{setPilih();setVersi(v=>v+1)}}/>}</>
 }
 export default function P(){return <Shell aktif="/guru">{me=><Isi me={me}/>}</Shell>}

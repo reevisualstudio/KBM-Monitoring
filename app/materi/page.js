@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
 import Modal from '../modal';
+import Ikon from '../ikon';
 import {tunggu} from '../loading-layar';
 
 // Materi wajib punya periode: pakai periode hari ini, buat tahun ajaran (Juli–Juni) bila belum ada
@@ -65,8 +66,8 @@ function Isi({me}){
       <div className="daftar">{list?.map(m=><div className="baris" key={m.id}><div className="info"><b>{m.title}</b>
         {m.description&&<small>{m.description}</small>}
         <small>Kelas: {m.material_classes.map(x=>kelas.find(k=>k.id===x.class_id)?.name).join(', ')||'belum dipilih'}{m.target_date&&' | Target: '+new Date(m.target_date).toLocaleDateString('id-ID')}</small></div>
-        <div className="aksi"><button className="ikon-btn" onClick={()=>buka(m)} aria-label="Ubah materi" title="Ubah">✎</button>
-          <button className="ikon-btn bahaya" onClick={()=>hapus(m)} aria-label="Hapus materi" title="Hapus">×</button></div></div>)}</div></section>
+        <div className="aksi"><button className="ikon-btn" onClick={()=>buka(m)} aria-label="Ubah materi" title="Ubah"><Ikon n="edit" s={18}/></button>
+          <button className="ikon-btn bahaya" onClick={()=>hapus(m)} aria-label="Hapus materi" title="Hapus"><Ikon n="sampah" s={18}/></button></div></div>)}</div></section>
     {form&&<Modal judul={form.id?'Ubah materi':'Tambah materi'} tutup={()=>buka()}><form onSubmit={simpan}>
       <p className="msg" role="alert">{msg}</p>
       <input name="title" placeholder="Judul materi" defaultValue={form.title} required/>

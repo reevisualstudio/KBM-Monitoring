@@ -1,79 +1,115 @@
 'use client';
-import {tunggu} from '../loading-layar';
 import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
 import Modal from '../modal';
+import Ikon from '../ikon';
+import {tunggu} from '../loading-layar';
+import {kelasAktif,pesanSiswa,hapusSiswa,ProfilSiswa,FormSiswa} from '../profil-siswa';
+
+function Cincin({persen}){
+  return <svg className="cincin" viewBox="0 0 44 44" role="img" aria-label={persen+'%'}>
+    <circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" pathLength="100" strokeDasharray={`${persen} 100`} style={{opacity:persen?1:0}}/>
+    <text x="22" y="26" textAnchor="middle">{persen}%</text></svg>;
+}
+const KOSONG={kelas:[],siswa:[],guru:[],tugas:[]};
 function Isi({me}){
   const atur=me.role!=='guru';
-  const [groups,setGroups]=useState([]),[gid,setGid]=useState(me.group_id||''),[kelas,setKelas]=useState([]),[kid,setKid]=useState('');
-  const [d,setD]=useState({anggota:[],siswa:[],guru:[],tugas:[]}),[msg,setMsg]=useState('');
-  const [buka,setBuka]=useState(''),[cari,setCari]=useState('');
+  const [groups,setGroups]=useState([]),[gid,setGid]=useState(me.group_id||''),[d,setD]=useState(),[kid,setKid]=useState('');
+  const [msg,setMsg]=useState(''),[modal,setModal]=useState(''),[cari,setCari]=useState(''),[tandai,setTandai]=useState([]),[profil,setProfil]=useState();
   useEffect(()=>{db().from('groups').select('id,name').order('name').then(r=>{setGroups(r.data||[]);setGid(g=>g||r.data?.[0]?.id||'')})},[]);
-  async function muatKelas(){
+
+  async function muat(){
     if(!gid) return; const c=db();
-    let list=(await c.from('classes').select('id,name').eq('group_id',gid).order('name')).data||[];
-    if(!atur){const t=(await c.from('teacher_classes').select('class_id').eq('teacher_id',me.id)).data||[];list=list.filter(k=>t.some(x=>x.class_id===k.id))}
-    setKelas(list);setKid(v=>list.some(k=>k.id===v)?v:list[0]?.id||'');
+    const [k,s,g]=await Promise.all([
+      c.from('classes').select('id,name').eq('group_id',gid).order('name'),
+      c.from('students').select('id,full_name,gender,birth_date,category,father_name,mother_name,group_id,groups(name),class_students(class_id,end_date,classes(name))').eq('group_id',gid).order('full_name'),
+      c.from('profiles').select('id,full_name').eq('group_id',gid).eq('role','guru').eq('status','approved')]);
+    const t=await c.from('teacher_classes').select('id,teacher_id,class_id').in('class_id',(k.data||[]).map(x=>x.id));
+    const err=k.error||s.error||g.error||t.error; if(err) setMsg(err.message);
+    let kelas=k.data||[];
+    if(!atur) kelas=kelas.filter(x=>(t.data||[]).some(y=>y.class_id===x.id&&y.teacher_id===me.id));
+    setD({kelas,siswa:s.data||[],guru:g.data||[],tugas:t.data||[]});
+    setKid(v=>kelas.some(x=>x.id===v)?v:kelas[0]?.id||'');
   }
-  async function muatIsi(){
-    if(!kid) return; const c=db();
-    const [a,s,g,t]=await Promise.all([
-      c.from('class_students').select('id,student_id,students(full_name)').eq('class_id',kid).is('end_date',null),
-      c.from('students').select('id,full_name,category').eq('group_id',gid).order('full_name'),
-      c.from('profiles').select('id,full_name').eq('group_id',gid).eq('role','guru').eq('status','approved'),
-      c.from('teacher_classes').select('id,teacher_id').eq('class_id',kid)]);
-    setD({anggota:a.data||[],siswa:s.data||[],guru:g.data||[],tugas:t.data||[]});
-  }
-  useEffect(()=>{muatKelas()},[gid]);
-  useEffect(()=>{muatIsi()},[kid]);
-  const hasil=(error,ok)=>setMsg(error?(error.code==='23505'?'Sudah terdaftar (nama kelas sama, atau siswa sudah punya kelas)':error.code==='23503'?'Tidak bisa dihapus: kelas sudah punya riwayat':error.message):ok);
-  async function buat(e){
-    e.preventDefault(); const form=e.target,name=new FormData(form).get('nama').trim();
-    await tunggu('Membuat kelas…',async()=>{
-      const {error}=await db().from('classes').insert({group_id:gid,name});
-      if(!error) setBuka(''); hasil(error,'Kelas dibuat'); await muatKelas();
-    });
-  }
-  async function ubah(){
-    const name=prompt('Nama kelas',kelas.find(k=>k.id===kid)?.name)?.trim(); if(!name) return;
-    await tunggu('Menyimpan…',async()=>{hasil((await db().from('classes').update({name}).eq('id',kid)).error,'Disimpan');await muatKelas()});
-  }
-  async function hapus(){
-    if(!confirm('Hapus kelas ini?')) return;
-    await tunggu('Menghapus kelas…',async()=>{hasil((await db().from('classes').delete().eq('id',kid)).error,'Kelas dihapus');await muatKelas()});
-  }
-  const aksi=(q,ok,teks)=>tunggu(teks,async()=>{hasil((await q).error,ok);await muatIsi()});
-  const bebas=d.siswa.filter(s=>!d.anggota.some(a=>a.student_id===s.id));
-  const tambah=j=>{setCari('');setBuka(j)};
-  const pilihan=(buka==='guru'?d.guru.filter(g=>!d.tugas.some(t=>t.teacher_id===g.id)):bebas).filter(x=>x.full_name.toLowerCase().includes(cari.toLowerCase()));
-  const pilih=x=>buka==='guru'
-    ?aksi(db().from('teacher_classes').insert({class_id:kid,teacher_id:x.id}),'Guru ditugaskan','Menugaskan guru…')
-    :aksi(db().from('class_students').insert({group_id:gid,class_id:kid,student_id:x.id}),'Siswa ditambahkan','Menambahkan siswa…');
-  const plus=(j,label)=><button className="plus" onClick={()=>tambah(j)} aria-label={label} title={label}>+</button>;
-  return <><div className="judul"><h1>Kelas</h1>{atur&&plus('kelas','Tambah kelas')}</div><p className="msg" role="status">{msg}</p>
-    <div className="pilih">
-      {me.role==='admin'&&<select aria-label="Kelompok" value={gid} onChange={e=>setGid(e.target.value)}>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}
-      {kelas.length>0&&<select aria-label="Kelas" value={kid} onChange={e=>setKid(e.target.value)}>{kelas.map(k=><option key={k.id} value={k.id}>{k.name}</option>)}</select>}
-      {atur&&kid&&<><button className="ikon-btn" onClick={ubah} aria-label="Ubah nama kelas" title="Ubah nama kelas">✎</button>
-        <button className="ikon-btn bahaya" onClick={hapus} aria-label="Hapus kelas" title="Hapus kelas">×</button></>}
-    </div>
-    {!kelas.length&&<p>{atur?'Belum ada kelas. Tekan + untuk membuat.':'Anda belum ditugaskan ke kelas. Hubungi Kepala Sekolah.'}</p>}
-    {kid&&<div className={atur?'belah balik':''}>
-      {atur&&<section className="panel"><div className="judul"><h2>Guru ({d.tugas.length})</h2>{plus('guru','Tambah guru')}</div>
-        <div className="daftar">{d.tugas.map(t=><div className="baris" key={t.id}><div className="info"><b>{d.guru.find(g=>g.id===t.teacher_id)?.full_name}</b></div>
-          <button className="ikon-btn bahaya" aria-label="Lepas guru" title="Lepas guru" onClick={()=>confirm('Lepas guru dari kelas?')&&aksi(db().from('teacher_classes').delete().eq('id',t.id),'Guru dilepas','Melepas guru…')}>×</button></div>)}</div></section>}
-      <section className="panel"><div className="judul"><h2>Siswa ({d.anggota.length})</h2>{atur&&plus('siswa','Tambah siswa ke kelas')}</div>
-        <div className="daftar gulung">{d.anggota.map(a=><div className="baris" key={a.id}><div className="info"><b>{a.students?.full_name}</b></div>
-          {atur&&<button className="ikon-btn bahaya" aria-label="Keluarkan siswa" title="Keluarkan siswa" onClick={()=>confirm('Keluarkan dari kelas?')&&aksi(db().from('class_students').update({end_date:new Date().toISOString().slice(0,10)}).eq('id',a.id),'Siswa dikeluarkan','Mengeluarkan siswa…')}>×</button>}</div>)}</div>
+  useEffect(()=>{setD();setTandai([]);muat()},[gid]);
+
+  const {kelas,siswa,guru,tugas}=d||KOSONG;
+  const isiKelas=id=>siswa.filter(s=>kelasAktif(s)?.class_id===id);
+  const anggota=isiKelas(kid), bebas=siswa.filter(s=>!kelasAktif(s));
+  const persen=n=>siswa.length?Math.round(n/siswa.length*100):0;
+  const dipilih=kelas.find(k=>k.id===kid);
+  const tugasKelas=tugas.filter(t=>t.class_id===kid);
+  const hasil=(error,ok)=>setMsg(error?(error.code==='23505'?'Sudah terdaftar (nama kelas sama, atau siswa sudah punya kelas)':error.code==='23503'?'Tidak bisa dihapus: kelas sudah punya riwayat':pesanSiswa(error)):ok);
+  const jalankan=(teks,query,ok,lalu)=>tunggu(teks,async()=>{const {error}=await query();hasil(error,ok);await muat();if(!error) lalu?.()});
+  const buka=j=>{setMsg('');setCari('');setModal(j)}, tutup=()=>setModal('');
+  const nama=e=>{e.preventDefault();return new FormData(e.target).get('nama').trim()};
+
+  const buatKelas=e=>{const name=nama(e);jalankan('Membuat kelas…',()=>db().from('classes').insert({group_id:gid,name}),'Kelas dibuat',tutup)};
+  const ubahKelas=e=>{const name=nama(e);jalankan('Menyimpan…',()=>db().from('classes').update({name}).eq('id',kid),'Disimpan',tutup)};
+  const hapusKelas=()=>confirm('Hapus kelas '+dipilih.name+'?')&&jalankan('Menghapus kelas…',()=>db().from('classes').delete().eq('id',kid),'Kelas dihapus');
+  const masukkan=student_id=>jalankan('Menambahkan murid…',()=>db().from('class_students').insert({group_id:gid,class_id:kid,student_id}),'Murid ditambahkan');
+  const keluarkan=s=>confirm('Keluarkan '+s.full_name+' dari kelas? Datanya tetap tersimpan.')&&jalankan('Mengeluarkan murid…',
+    ()=>db().from('class_students').update({end_date:new Date().toISOString().slice(0,10)}).eq('student_id',s.id).is('end_date',null),'Murid dikeluarkan',()=>setTandai(v=>v.filter(x=>x!==s.id)));
+  const pindah=tujuan=>jalankan('Memindahkan murid…',()=>db().rpc('pindah_siswa',{ids:tandai,tujuan}),tandai.length+' murid dipindahkan',()=>{setTandai([]);tutup()});
+  const hapusMurid=async s=>{const p=await hapusSiswa(s);if(p){setMsg(p);setProfil();setTandai(v=>v.filter(x=>x!==s.id));await muat()}};
+
+  const cocok=x=>x.full_name.toLowerCase().includes(cari.toLowerCase());
+  const murid=siswa.find(s=>s.id===profil?.id);
+  const plus=(j,label)=><button className="plus" onClick={()=>buka(j)} aria-label={label} title={label}>+</button>;
+  const ikon=(n,label,aksi,bahaya)=><button className={'ikon-btn'+(bahaya?' bahaya':'')} onClick={aksi} aria-label={label} title={label}><Ikon n={n} s={17}/></button>;
+
+  return <><div className="judul"><h1>Kelas</h1><div className="aksi">
+      {me.role==='admin'&&<select className="kecil" aria-label="Kelompok" value={gid} onChange={e=>setGid(e.target.value)}>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}
+      {atur&&plus('kelas','Tambah kelas')}</div></div>
+    <p className="msg" role="status">{!modal&&msg}</p>
+    {!d&&<div className="tunggu"><span className="putar"/></div>}
+    {d&&!kelas.length&&<p>{atur?'Belum ada kelas. Tekan + untuk membuat.':'Anda belum ditugaskan ke kelas. Hubungi Kepala Sekolah.'}</p>}
+    <div className="deret">{kelas.map(k=>{const n=isiKelas(k.id).length;
+      return <button key={k.id} className={'kelas'+(k.id===kid?' on':'')} aria-pressed={k.id===kid} onClick={()=>{setKid(k.id);setTandai([])}}>
+        {atur&&<Cincin persen={persen(n)}/>}<span><b>{k.name}</b><small>{n} murid</small></span></button>})}</div>
+    {atur&&kelas.length>0&&<p className="ket">Persentase dari {siswa.length} murid di kelompok. Belum punya kelas: {bebas.length}.</p>}
+
+    {dipilih&&<div className={atur?'belah balik':''}>
+      {atur&&<section className="panel"><div className="judul"><h2>Guru ({tugasKelas.length})</h2>{plus('guru','Tambah guru')}</div>
+        {!tugasKelas.length&&<p>Belum ada guru.</p>}
+        <div className="daftar">{tugasKelas.map(t=><div className="baris" key={t.id}><div className="info"><b>{guru.find(g=>g.id===t.teacher_id)?.full_name}</b></div>
+          {ikon('keluar','Lepas guru',()=>confirm('Lepas guru dari kelas?')&&jalankan('Melepas guru…',()=>db().from('teacher_classes').delete().eq('id',t.id),'Guru dilepas'))}</div>)}</div></section>}
+      <section className="panel"><div className="judul"><h2>{dipilih.name} ({anggota.length})</h2>{atur&&<div className="aksi">
+          {tandai.length>0&&<button className="btn" onClick={()=>buka('pindah')}>Pindah kelas ({tandai.length})</button>}
+          {ikon('edit','Ubah nama kelas',()=>buka('nama'))}{ikon('sampah','Hapus kelas',hapusKelas,true)}{plus('murid','Tambah murid')}</div>}</div>
+        {!anggota.length&&<p>Belum ada murid di kelas ini.</p>}
+        {atur&&anggota.length>1&&<label className="semua"><input type="checkbox" checked={tandai.length===anggota.length} onChange={e=>setTandai(e.target.checked?anggota.map(s=>s.id):[])}/>Pilih semua</label>}
+        <div className="daftar">{anggota.map(s=><div className="baris" key={s.id}>
+          {atur&&<input type="checkbox" aria-label={'Pilih '+s.full_name} checked={tandai.includes(s.id)} onChange={e=>setTandai(v=>e.target.checked?[...v,s.id]:v.filter(x=>x!==s.id))}/>}
+          <button className="nama" onClick={()=>setProfil({id:s.id})}><i className="avatar"><Ikon n="profil" s={20}/></i><span className="info"><b>{s.full_name}</b><small>{s.category}</small></span></button>
+          {atur&&<div className="aksi">{ikon('keluar','Keluarkan dari kelas',()=>keluarkan(s))}{ikon('sampah','Hapus murid',()=>hapusMurid(s),true)}</div>}</div>)}</div>
       </section></div>}
-    {buka==='kelas'&&<Modal judul="Tambah kelas" tutup={()=>setBuka('')}><form onSubmit={buat}><p className="msg" role="alert">{msg}</p><input name="nama" placeholder="Nama kelas" required autoFocus/><button className="btn">Buat kelas</button></form></Modal>}
-    {(buka==='guru'||buka==='siswa')&&<Modal judul={'Tambah '+buka} tutup={()=>setBuka('')}>
-      <p className="msg" role="status">{msg}</p>
+
+    {(modal==='kelas'||modal==='nama')&&<Modal judul={modal==='kelas'?'Tambah kelas':'Ubah nama kelas'} tutup={tutup}>
+      <form onSubmit={modal==='kelas'?buatKelas:ubahKelas}><p className="msg" role="alert">{msg}</p>
+        <input name="nama" placeholder="Nama kelas" defaultValue={modal==='nama'?dipilih.name:''} required autoFocus/><div className="kaki"><button className="btn">Simpan</button></div></form></Modal>}
+    {modal==='guru'&&<Modal judul="Tambah guru" tutup={tutup}><p className="msg" role="status">{msg}</p>
+      <div className="daftar">{guru.filter(g=>!tugasKelas.some(t=>t.teacher_id===g.id)).map(g=><div className="baris" key={g.id}><div className="info"><b>{g.full_name}</b></div>
+        <button className="plus" aria-label={'Tambah '+g.full_name} onClick={()=>jalankan('Menugaskan guru…',()=>db().from('teacher_classes').insert({class_id:kid,teacher_id:g.id}),'Guru ditugaskan')}>+</button></div>)}</div>
+      {!guru.some(g=>!tugasKelas.some(t=>t.teacher_id===g.id))&&<p>Tidak ada guru lain yang tersedia.</p>}</Modal>}
+    {modal==='murid'&&<Modal judul="Tambah murid" tutup={tutup}><p className="msg" role="status">{msg}</p>
+      <button className="btn lebar" onClick={()=>buka('baru')}>Daftarkan murid baru</button>
+      <h3>Atau pilih murid yang belum punya kelas</h3>
       <input placeholder="Cari nama…" aria-label="Cari nama" value={cari} onChange={e=>setCari(e.target.value)}/>
-      {!pilihan.length&&<p>{buka==='siswa'?'Semua siswa sudah punya kelas di sini. Siswa baru ditambahkan lewat menu Siswa.':'Tidak ada guru lain yang tersedia.'}</p>}
-      <div className="daftar">{pilihan.map(x=><div className="baris" key={x.id}><div className="info"><b>{x.full_name}</b>{x.category&&<small>{x.category}</small>}</div>
-        <button className="plus" aria-label={'Tambah '+x.full_name} onClick={()=>pilih(x)}>+</button></div>)}</div></Modal>}
+      {!bebas.filter(cocok).length&&<p>Tidak ada murid tanpa kelas.</p>}
+      <div className="daftar">{bebas.filter(cocok).map(s=><div className="baris" key={s.id}><div className="info"><b>{s.full_name}</b><small>{s.category}</small></div>
+        <button className="plus" aria-label={'Tambah '+s.full_name} onClick={()=>masukkan(s.id)}>+</button></div>)}</div></Modal>}
+    {modal==='baru'&&<FormSiswa me={me} groups={groups} kelompok={gid} tutup={tutup} selesai={async student_id=>{
+      const {error}=await db().from('class_students').insert({group_id:gid,class_id:kid,student_id});
+      hasil(error,'Murid baru ditambahkan'); await muat();}}/>}
+    {modal==='pindah'&&<Modal judul={`Pindahkan ${tandai.length} murid`} tutup={tutup}><p className="msg" role="alert">{msg}</p>
+      {kelas.length<2&&<p>Buat kelas tujuan terlebih dahulu.</p>}
+      <div className="daftar">{kelas.filter(k=>k.id!==kid).map(k=><div className="baris" key={k.id}><div className="info"><b>{k.name}</b><small>{isiKelas(k.id).length} murid</small></div>
+        <button className="btn garis" onClick={()=>pindah(k.id)}>Pindah ke sini</button></div>)}</div></Modal>}
+
+    {murid&&!profil.ubah&&<ProfilSiswa siswa={murid} atur={atur} tutup={()=>setProfil()} ubah={()=>setProfil({id:murid.id,ubah:true})} hapus={()=>hapusMurid(murid)}/>}
+    {murid&&profil.ubah&&<FormSiswa siswa={murid} me={me} groups={groups} tutup={()=>setProfil()} selesai={muat}/>}
   </>
 }
 export default function P(){return <Shell aktif="/kelas">{me=><Isi me={me}/>}</Shell>}

@@ -2,7 +2,8 @@
 import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
-import {KAT,umur,kelasAktif,ProfilSiswa,FormSiswa} from '../profil-siswa';
+import Ikon from '../ikon';
+import {KAT,umur,kelasAktif,hapusSiswa,ProfilSiswa,FormSiswa} from '../profil-siswa';
 function Isi({me}){
   const atur=me.role!=='guru';
   const [list,setList]=useState(),[groups,setGroups]=useState([]),[msg,setMsg]=useState('');
@@ -26,9 +27,10 @@ function Isi({me}){
     {!list&&<p>Memuat…</p>}
     {list&&!tampil.length&&<p>{!atur&&!semua.length?'Belum ada murid di kelas Anda. Hubungi Kepala Sekolah.':'Tidak ada data.'}</p>}
     <div className="kartu">{tampil.slice(0,batas).map(s=><button key={s.id} className="murid" onClick={()=>setBuka(s.id)}>
-      <i>{s.full_name[0]?.toUpperCase()}</i><span><b>{s.full_name}</b><small>{[s.category,umur(s.birth_date),kelasAktif(s)?.classes?.name||'Belum ada kelas'].filter(Boolean).join(' | ')}</small></span></button>)}</div>
+      <i className="avatar"><Ikon n="profil" s={22}/></i><span><b>{s.full_name}</b><small>{[s.category,umur(s.birth_date),kelasAktif(s)?.classes?.name||'Belum ada kelas'].filter(Boolean).join(' | ')}</small></span></button>)}</div>
     {tampil.length>batas&&<button className="btn garis" onClick={()=>setBatas(batas+60)}>Tampilkan lebih banyak</button>}
-    {buka&&!form&&semua.find(s=>s.id===buka)&&<ProfilSiswa siswa={semua.find(s=>s.id===buka)} atur={atur} tutup={()=>setBuka()} ubah={()=>setForm({siswa:semua.find(s=>s.id===buka)})}/>}
+    {buka&&!form&&semua.find(s=>s.id===buka)&&<ProfilSiswa siswa={semua.find(s=>s.id===buka)} atur={atur} tutup={()=>setBuka()} ubah={()=>setForm({siswa:semua.find(s=>s.id===buka)})}
+      hapus={async()=>{const p=await hapusSiswa(semua.find(s=>s.id===buka));if(p){setMsg(p);setBuka();await muat()}}}/>}
     {form&&<FormSiswa siswa={form.siswa} me={me} groups={groups} tutup={()=>setForm()} selesai={muat}/>}
   </>
 }

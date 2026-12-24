@@ -5,7 +5,7 @@ import {db} from '../client';
 import Shell from '../shell';
 import Ikon from '../ikon';
 const KAT=['Usia Dini','PAUD','Caberawit','PraRemaja','Remaja','PraNikah 1','PraNikah 2','PraNikah 3','PraNikah 4','Usia Nikah'];
-const RUMPUN=[['Anak-anak','#4f8ef7',KAT.slice(0,3)],['Remaja','#2faa78',KAT.slice(3,5)],['PraNikah','#f7a93b',KAT.slice(5,9)],['Usia Nikah','#e5584f',KAT.slice(9)]];
+const RUMPUN=[['Anak-anak','#4a7fa7',KAT.slice(0,3)],['Remaja','#1d6b4f',KAT.slice(3,5)],['PraNikah','#b7893f',KAT.slice(5,9)],['Usia Nikah','#a45a52',KAT.slice(9)]];
 let cache;
 function Isi({me}){
   const [d,setD]=useState(cache?.id===me.id?cache:null);

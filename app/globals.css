@@ -141,3 +141,8 @@ dl div{flex-direction:column;gap:2px}dd{text-align:left;overflow-wrap:anywhere}d
 .tab button{border:0;border-bottom:2px solid transparent;background:none;padding:8px 0;font:inherit;color:var(--redup);cursor:pointer}
 .tab button.on{color:var(--utama);border-color:var(--utama);font-weight:600}
 .isian{grid-template-columns:repeat(2,minmax(0,1fr))}.isian b{grid-column:1/-1}
+
+/* popup detail kelas */
+.kelas b{white-space:normal;overflow-wrap:anywhere}
+.modal>div:has(.detail-kelas){max-width:640px}
+.detail-kelas .panel .daftar{max-height:none}

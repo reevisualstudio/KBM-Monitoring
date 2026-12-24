@@ -1,20 +1,24 @@
 'use client';
+import {tunggu} from './loading-layar';
 import {useState} from 'react';
 import {db} from './client';
 export default function Login(){
-  const [msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
+  const [msg,setMsg]=useState('');
   async function submit(e){
-    e.preventDefault(); setBusy(true); setMsg('');
-    try{
-      const r=await fetch('/api/login',{method:'POST',body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});
-      const j=await r.json();
-      if(!r.ok) throw new Error(j.error);
-      await db().auth.setSession(j); location.href='/dashboard';
-    }catch(x){setMsg(x.message);setBusy(false)}
+    e.preventDefault(); setMsg(''); const data=Object.fromEntries(new FormData(e.target));
+    await tunggu('Sedang masuk…',async()=>{
+      try{
+        const r=await fetch('/api/login',{method:'POST',body:JSON.stringify(data)});
+        const j=await r.json();
+        if(!r.ok) throw new Error(j.error);
+        await db().auth.setSession(j); location.href='/dashboard';
+        await new Promise(()=>{}); // tahan loading sampai halaman berpindah
+      }catch(x){setMsg(x.message)}
+    });
   }
   return <div className="auth"><form onSubmit={submit}><h1>KBM Monitoring</h1><p>Desa Taman Buah</p>
     <input name="username" placeholder="Username" required/>
     <input name="password" type="password" placeholder="Password" required/>
-    <button className="btn" disabled={busy}>{busy?'Memproses…':'Masuk'}</button><p className="msg" role="alert">{msg}</p>
+    <button className="btn">Masuk</button><p className="msg" role="alert">{msg}</p>
     <a href="/daftar">Daftar sebagai Guru</a></form></div>
 }

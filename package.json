@@ -1,2 +1,2 @@
 {"name":"kbm-monitoring","private":true,"scripts":{"dev":"next dev","build":"next build","start":"next start"},
-"dependencies":{"next":"^15.5.9","react":"^19.1.2","react-dom":"^19.1.2","@supabase/supabase-js":"^2.57.0"}}
+"dependencies":{"next":"^15.5.9","qrcode":"^1.5.4","react":"^19.1.2","react-dom":"^19.1.2","@supabase/supabase-js":"^2.57.0"}}

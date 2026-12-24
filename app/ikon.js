@@ -6,5 +6,7 @@ const P={
   peta:'M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12zM12 11a2 2 0 100-4 2 2 0 000 4z',
   profil:'M12 22a10 10 0 100-20 10 10 0 000 20zM12 12a3 3 0 100-6 3 3 0 000 6zM6 19c1-3 4-4 6-4s5 1 6 4',
   keluar:'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
+  guru:'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 010 7M18 15c3 .5 4 2.5 4 6',
+  buku:'M4 5a2 2 0 012-2h14v15H6a2 2 0 00-2 2zM4 20a2 2 0 002 2h14v-4',
   cari:'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'};
 export default function Ikon({n,s=22}){return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]}/></svg>}

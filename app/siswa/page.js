@@ -2,23 +2,34 @@
 import {useEffect,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
-const KAT=['Usia Dini','PAUD','Caberawit','PraRemaja','Remaja','PraNikah 1','PraNikah 2','PraNikah 3','PraNikah 4','Usia Nikah'];
-const umur=t=>t?Math.floor((Date.now()-new Date(t))/31557600000):'-';
-function Isi(){
-  const [list,setList]=useState(),[cari,setCari]=useState(()=>new URLSearchParams(location.search).get('q')||''),[kel,setKel]=useState(''),[kat,setKat]=useState('');
-  useEffect(()=>{db().from('students').select('id,full_name,gender,birth_date,category,groups(name)').order('full_name').then(r=>setList(r.data||[]))},[]);
+import {KAT,umur,kelasAktif,ProfilSiswa,FormSiswa} from '../profil-siswa';
+function Isi({me}){
+  const atur=me.role!=='guru';
+  const [list,setList]=useState(),[groups,setGroups]=useState([]),[msg,setMsg]=useState('');
+  const [cari,setCari]=useState(()=>new URLSearchParams(location.search).get('q')||''),[kel,setKel]=useState(''),[kat,setKat]=useState('');
+  const [buka,setBuka]=useState(),[form,setForm]=useState(),[batas,setBatas]=useState(60);
+  const muat=async()=>{
+    const {data,error}=await db().from('students')
+      .select('id,full_name,gender,birth_date,category,father_name,mother_name,group_id,groups(name),class_students(class_id,end_date,classes(name))').order('full_name');
+    if(error) setMsg(error.message); setList(data||[]);
+  };
+  useEffect(()=>{muat();db().from('groups').select('id,name').order('name').then(r=>setGroups(r.data||[]))},[]);
   const semua=list||[];
-  const tampil=semua.filter(s=>s.full_name.toLowerCase().includes(cari.toLowerCase())&&(!kel||s.groups?.name===kel)&&(!kat||s.category===kat));
-  const kelompok=[...new Set(tampil.map(s=>s.groups?.name))].sort();
-  return <><h1>Siswa ({tampil.length})</h1><section className="panel">
-    <input placeholder="Cari nama…" value={cari} onChange={e=>setCari(e.target.value)}/>
-    <select value={kel} onChange={e=>setKel(e.target.value)}><option value="">Semua kelompok</option>{[...new Set(semua.map(s=>s.groups?.name))].sort().map(k=><option key={k}>{k}</option>)}</select>
-    <select value={kat} onChange={e=>setKat(e.target.value)}><option value="">Semua kategori</option>{KAT.map(k=><option key={k}>{k}</option>)}</select></section>
-    {!list&&<p>Memuat…</p>}{list&&!tampil.length&&<p>Tidak ada data.</p>}
-    {kelompok.map(g=><section className="panel" key={g}><h2>{g} ({tampil.filter(s=>s.groups?.name===g).length})</h2>
-      {KAT.map(k=>{const r=tampil.filter(s=>s.groups?.name===g&&s.category===k);
-        return r.length>0&&<details key={k} open={!!(cari||kat)}><summary>{k} ({r.length})</summary><div className="scroll"><table><tbody>
-          {r.map(s=><tr key={s.id}><td>{s.full_name}</td><td>{s.gender}</td><td>{umur(s.birth_date)} th</td></tr>)}</tbody></table></div></details>})}
-    </section>)}</>
+  const tampil=semua.filter(s=>s.full_name.toLowerCase().includes(cari.toLowerCase())&&(!kel||s.group_id===kel)&&(!kat||s.category===kat));
+  return <><div className="judul"><h1>Siswa ({tampil.length})</h1>
+      {atur&&<button className="plus" onClick={()=>setForm({})} aria-label="Tambah siswa" title="Tambah siswa">+</button>}</div>
+    <p className="msg" role="alert">{msg}</p>
+    <section className="panel saring">
+      <input placeholder="Cari nama…" aria-label="Cari nama" value={cari} onChange={e=>setCari(e.target.value)}/>
+      {me.role==='admin'&&<select aria-label="Kelompok" value={kel} onChange={e=>setKel(e.target.value)}><option value="">Semua kelompok</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}
+      <select aria-label="Kategori" value={kat} onChange={e=>setKat(e.target.value)}><option value="">Semua kategori</option>{KAT.map(k=><option key={k}>{k}</option>)}</select></section>
+    {!list&&<p>Memuat…</p>}
+    {list&&!tampil.length&&<p>{!atur&&!semua.length?'Belum ada murid di kelas Anda. Hubungi Kepala Sekolah.':'Tidak ada data.'}</p>}
+    <div className="kartu">{tampil.slice(0,batas).map(s=><button key={s.id} className="murid" onClick={()=>setBuka(s.id)}>
+      <i>{s.full_name[0]?.toUpperCase()}</i><span><b>{s.full_name}</b><small>{[s.category,umur(s.birth_date),kelasAktif(s)?.classes?.name||'Belum ada kelas'].filter(Boolean).join(' | ')}</small></span></button>)}</div>
+    {tampil.length>batas&&<button className="btn garis" onClick={()=>setBatas(batas+60)}>Tampilkan lebih banyak</button>}
+    {buka&&!form&&semua.find(s=>s.id===buka)&&<ProfilSiswa siswa={semua.find(s=>s.id===buka)} atur={atur} tutup={()=>setBuka()} ubah={()=>setForm({siswa:semua.find(s=>s.id===buka)})}/>}
+    {form&&<FormSiswa siswa={form.siswa} me={me} groups={groups} tutup={()=>setForm()} selesai={muat}/>}
+  </>
 }
-export default function P(){return <Shell aktif="/siswa">{()=><Isi/>}</Shell>}
+export default function P(){return <Shell aktif="/siswa">{me=><Isi me={me}/>}</Shell>}

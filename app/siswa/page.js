@@ -5,7 +5,7 @@ import Shell from '../shell';
 const KAT=['Usia Dini','PAUD','Caberawit','PraRemaja','Remaja','PraNikah 1','PraNikah 2','PraNikah 3','PraNikah 4','Usia Nikah'];
 const umur=t=>t?Math.floor((Date.now()-new Date(t))/31557600000):'-';
 function Isi(){
-  const [list,setList]=useState(),[cari,setCari]=useState(''),[kel,setKel]=useState(''),[kat,setKat]=useState('');
+  const [list,setList]=useState(),[cari,setCari]=useState(()=>new URLSearchParams(location.search).get('q')||''),[kel,setKel]=useState(''),[kat,setKat]=useState('');
   useEffect(()=>{db().from('students').select('id,full_name,gender,birth_date,category,groups(name)').order('full_name').then(r=>setList(r.data||[]))},[]);
   const semua=list||[];
   const tampil=semua.filter(s=>s.full_name.toLowerCase().includes(cari.toLowerCase())&&(!kel||s.groups?.name===kel)&&(!kat||s.category===kat));

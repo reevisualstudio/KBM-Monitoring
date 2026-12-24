@@ -12,7 +12,7 @@ export default function Login(){
       await db().auth.setSession(j); location.href='/dashboard';
     }catch(x){setMsg(x.message);setBusy(false)}
   }
-  return <div className="auth"><form onSubmit={submit}><h1>🎓 KBM Monitoring</h1><p>Desa Taman Buah</p>
+  return <div className="auth"><form onSubmit={submit}><h1>KBM Monitoring</h1><p>Desa Taman Buah</p>
     <input name="username" placeholder="Username" required/>
     <input name="password" type="password" placeholder="Password" required/>
     <button className="btn" disabled={busy}>{busy?'Memproses…':'Masuk'}</button><p className="msg" role="alert">{msg}</p>

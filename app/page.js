@@ -12,10 +12,9 @@ export default function Login(){
       await db().auth.setSession(j); location.href='/dashboard';
     }catch(x){setMsg(x.message);setBusy(false)}
   }
-  const s={width:'100%',padding:12,marginBottom:10,boxSizing:'border-box'};
-  return <form onSubmit={submit}><h1>KBM Monitoring</h1>
-    <input name="username" placeholder="Username" required style={s}/>
-    <input name="password" type="password" placeholder="Password" required style={s}/>
-    <button disabled={busy} style={s}>{busy?'Memproses…':'Masuk'}</button><p role="alert">{msg}</p>
-    <a href="/daftar">Daftar sebagai Guru</a></form>
+  return <div className="auth"><form onSubmit={submit}><h1>🎓 KBM Monitoring</h1><p>Desa Taman Buah</p>
+    <input name="username" placeholder="Username" required/>
+    <input name="password" type="password" placeholder="Password" required/>
+    <button className="btn" disabled={busy}>{busy?'Memproses…':'Masuk'}</button><p className="msg" role="alert">{msg}</p>
+    <a href="/daftar">Daftar sebagai Guru</a></form></div>
 }

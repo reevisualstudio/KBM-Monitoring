@@ -1,14 +1,14 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {db} from '../client';
-const s={width:'100%',padding:12,marginBottom:10,boxSizing:'border-box'};
+import Shell from '../shell';
 async function api(body){
   const {data:{session}}=await db().auth.getSession();
   const r=await fetch('/api/kelola',{method:body?'POST':'GET',cache:'no-store',
     headers:{Authorization:`Bearer ${session?.access_token}`},body:body&&JSON.stringify(body)});
   const j=await r.json(); if(!r.ok) throw new Error(j.error); return j;
 }
-export default function Kelola(){
+function Isi(){
   const [d,setD]=useState(),[msg,setMsg]=useState('');
   const muat=()=>api().then(setD).catch(x=>setMsg(x.message));
   useEffect(()=>{muat()},[]);
@@ -20,18 +20,19 @@ export default function Kelola(){
     e.preventDefault(); const form=e.target;
     try{await api(Object.fromEntries(new FormData(form)));form.reset();setMsg('Akun Kepala Sekolah dibuat')}catch(x){setMsg(x.message)}
   }
-  if(!d) return <p>{msg||'Memuat…'} <a href="/">Login</a></p>;
-  return <div><h1>Kelola Akun</h1><p role="status">{msg}</p><a href="/dashboard">Kembali ke dashboard</a>
-    <h2>Menunggu persetujuan</h2>{!d.antre.length&&<p>Belum ada pendaftar.</p>}
-    {d.antre.map(g=><div key={g.id}><p><b>{g.full_name}</b> ({g.username}), {g.groups?.name}, {g.phone}</p>
-      <button style={s} onClick={()=>putuskan(g.id,'approved')}>Setujui</button>
-      <button style={s} onClick={()=>putuskan(g.id,'rejected')}>Tolak</button></div>)}
-    {d.role==='admin'&&<form onSubmit={buat}><h2>Buat akun Kepala Sekolah</h2>
-      <input name="nama" placeholder="Nama lengkap" required style={s}/>
-      <input name="username" placeholder="Username" required style={s}/>
-      <input name="password" type="password" placeholder="Password (min. 8)" minLength={8} required style={s}/>
-      <select name="group" required defaultValue="" style={s}><option value="" disabled>Pilih kelompok</option>
+  return <><h1>Kelola akun</h1><p className="msg" role="status">{msg}</p>
+    <section className="panel"><h2>Menunggu persetujuan</h2>
+      {!d&&<p>Memuat…</p>}{d&&!d.antre.length&&<p>Belum ada pendaftar.</p>}
+      {d?.antre.map(g=><div key={g.id}><p><b>{g.full_name}</b> ({g.username}), {g.groups?.name}, {g.phone}</p>
+        <div className="dua"><button className="btn" onClick={()=>putuskan(g.id,'approved')}>Setujui</button>
+        <button className="btn merah" onClick={()=>putuskan(g.id,'rejected')}>Tolak</button></div></div>)}</section>
+    {d?.role==='admin'&&<form className="panel" onSubmit={buat}><h2>Buat akun Kepala Sekolah</h2>
+      <input name="nama" placeholder="Nama lengkap" required/>
+      <input name="username" placeholder="Username" required/>
+      <input name="password" type="password" placeholder="Password (min. 8)" minLength={8} required/>
+      <select name="group" required defaultValue=""><option value="" disabled>Pilih kelompok</option>
         {d.groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>
-      <button style={s}>Buat akun</button></form>}
-  </div>
+      <button className="btn">Buat akun</button></form>}
+  </>
 }
+export default function K(){return <Shell aktif="/kelola">{()=><Isi/>}</Shell>}

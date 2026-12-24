@@ -11,5 +11,9 @@ const P={
   sampah:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   pindah:'M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4',
   edit:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  masjid:'M2 21h20M6 21v-7h12v7M6 14c0-4 4-4 6-7 2 3 6 3 6 7M12 7V3M10 21v-3a2 2 0 014 0v3M3 21V9l1-2 1 2v12M19 21V9l1-2 1 2v12',
+  tambah:'M5 4h14v16H5zM12 8v8M8 12h8',
+  kalender:'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4',
+  target:'M12 22a10 10 0 100-20 10 10 0 000 20zM12 17a5 5 0 100-10 5 5 0 000 10zM12 12h.01',
   cari:'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'};
 export default function Ikon({n,s=22}){return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]}/></svg>}

@@ -27,7 +27,7 @@ function Isi({me}){
       <Link className="akses" href="/kelas"><Ikon n="folder"/><b>Kelas</b><small>{d.k} kelas</small></Link>
       <Link className="akses" href="/profil"><Ikon n="profil"/><b>Profil</b><small>{me.full_name}</small></Link></div>
     <h2>Kelompok</h2><div className="grid">{d.g.map(g=>{const n=d.s.filter(x=>x.group_id===g.id).length;
-      return <Link className="folder" href="/siswa" key={g.id}><Ikon n="folder" s={34}/><b>{g.name}</b><small>{n} murid, {persen(n)}%</small></Link>})}</div>
+      return <Link className="folder" href="/siswa" key={g.id}><Ikon n="masjid" s={34}/><b>{g.name}</b><small>{n} murid, {persen(n)}%</small></Link>})}</div>
     <section className="panel"><h2>Kategori per kelompok</h2><div className="scroll"><table>
       <thead><tr><th>Kategori</th>{d.g.map(g=><th key={g.id}>{g.name}</th>)}<th>Total</th></tr></thead>
       <tbody>{KAT.map(k=><tr key={k}><td>{k}</td>{d.g.map(g=><td key={g.id}>{d.s.filter(x=>x.group_id===g.id&&x.category===k).length}</td>)}<td><b>{d.s.filter(x=>x.category===k).length}</b></td></tr>)}</tbody></table></div></section>

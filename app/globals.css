@@ -104,7 +104,7 @@ dl{margin:0 0 14px}dl div{display:flex;justify-content:space-between;gap:16px;pa
 .centang{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:0;border:0}.centang label{display:flex;gap:8px;align-items:center;padding:7px 12px;border-radius:9px;border:1px solid var(--garis);color:var(--teks)}
 
 /* loading */
-.layar{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#17211d4d;backdrop-filter:blur(3px);animation:muncul .2s ease-out}
+.layar{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#17211d4d;animation:muncul .2s ease-out}
 .layar>div{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:190px;padding:24px 28px;background:#fff;border-radius:16px;box-shadow:0 20px 50px #0003;animation:naik .3s var(--gerak)}
 .putar{display:block;width:36px;height:36px;border-radius:50%;border:3px solid var(--lembut);border-top-color:var(--utama);animation:putar .8s linear infinite}
 .tunggu{display:grid;place-items:center;padding:40px}
@@ -119,3 +119,16 @@ dl{margin:0 0 14px}dl div{display:flex;justify-content:space-between;gap:16px;pa
 .brand{display:none}.side a,.side button{flex-direction:column;gap:2px;min-width:66px;width:auto;margin:0;padding:7px 6px;font-size:11px}
 .main{padding:16px 14px 92px;min-height:100vh}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.putar{animation:putar 2s linear infinite!important}}
+
+/* profil siswa: label di atas, isi di bawah */
+dl div{flex-direction:column;gap:2px}dd{text-align:left;overflow-wrap:anywhere}dt{font-size:12px}
+/* transisi antar panel */
+.isi{animation:none}
+.isi>*{animation:geser .42s var(--gerak) backwards}
+.isi>:nth-child(2){animation-delay:.05s}.isi>:nth-child(3){animation-delay:.1s}.isi>:nth-child(n+4){animation-delay:.15s}
+@keyframes geser{from{opacity:0;transform:translateY(14px)}}
+.side a:active svg{transform:scale(.85)}.side svg{transition:transform .2s var(--gerak)}
+/* absensi dan nilai */
+.isian{display:grid;grid-template-columns:minmax(0,1fr) 92px 72px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--garis)}
+.isian>*{margin:0}
+@media(prefers-reduced-motion:reduce){.isi>*{animation:none}}

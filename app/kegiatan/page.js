@@ -1,6 +1,6 @@
 'use client';
 import {tanya} from '../konfirmasi';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {db} from '../client';
 import Shell from '../shell';
 import Modal from '../modal';
@@ -11,6 +11,8 @@ function Isi({me}){
   const [kelas,setKelas]=useState([]),[materi,setMateri]=useState([]),[list,setList]=useState();
   const [kid,setKid]=useState(''),[pop,setPop]=useState(),[msg,setMsg]=useState('');
   const [isi,setIsi]=useState({}),[kamera,setKamera]=useState(false),[info,setInfo]=useState('');
+  const [semuaKelas,setSemuaKelas]=useState([]),[ambil,setAmbil]=useState();
+  const [tujuan,setTujuan]=useState(),kotor=useRef(false); // kelas tujuan yang belum punya kegiatan; isian belum disimpan
   const ubah=(id,v)=>setIsi(o=>({...o,[id]:{...o[id],...v}}));
   async function pindai(token){
     const m=pop.murid.find(x=>x.token===token);
@@ -23,14 +25,25 @@ function Isi({me}){
     const c=db();
     const t=await c.from('teacher_classes').select('class_id,classes(name)').eq('teacher_id',me.id);
     const ids=(t.data||[]).map(x=>x.class_id);
-    const [m,k]=await Promise.all([
+    const [m,k,s]=await Promise.all([
       c.from('materials').select('id,title,material_classes(class_id)').eq('group_id',me.group_id),
-      c.from('kegiatan').select('id,nama,tanggal,class_id,classes(name)').in('class_id',ids).order('tanggal',{ascending:false}).limit(50)]);
-    const e=t.error||m.error||k.error; if(e) setMsg(e.message);
-    setKelas(t.data||[]); setMateri(m.data||[]); setList(k.data||[]);
+      c.from('kegiatan').select('id,nama,tanggal,class_id,classes(name)').in('class_id',ids).order('tanggal',{ascending:false}).limit(200),
+      c.from('classes').select('id,name').eq('group_id',me.group_id).order('name')]);
+    const e=t.error||m.error||k.error||s.error; if(e) setMsg(e.message);
+    setKelas((t.data||[]).sort((a,b)=>(a.classes?.name||'').localeCompare(b.classes?.name||''))); setMateri(m.data||[]); setList(k.data||[]); setSemuaKelas(s.data||[]);
+    setKid(v=>ids.includes(v)?v:ids[0]||'');
   }
   useEffect(()=>{if(me.role==='guru') muat()},[]);
   if(me.role!=='guru') return <p>Khusus Guru.</p>;
+  async function simpanKelas(e){
+    e.preventDefault(); const ids=new FormData(e.target).getAll('kelas');
+    await tunggu('Menyimpan kelas…',async()=>{
+      const {error}=await db().rpc('atur_kelas_saya',{ids});
+      if(error) return setMsg(error.code==='PGRST202'?'Jalankan dulu file 005_guru_ambil_kelas.sql di Supabase':error.message);
+      setAmbil(false); setMsg('Kelas disimpan'); await muat();
+    });
+  }
+  const riwayat=list?.filter(k=>k.class_id===kid);
   async function buka(k){
     await tunggu('Memuat daftar murid…',async()=>{
       const c=db();
@@ -39,11 +52,33 @@ function Isi({me}){
         c.from('presensi').select('student_id,status,nilai').eq('kegiatan_id',k.id)]);
       if(s.error||p.error) return setMsg((s.error||p.error).message);
       const q=await c.from('student_qr_codes').select('student_id,token').in('student_id',s.data.map(x=>x.student_id));
-      setMsg(''); setKamera(false); setInfo(q.error?'QR murid gagal dimuat, gunakan input manual':'');
+      setMsg(''); setKamera(false); setTujuan(); setKid(k.class_id); kotor.current=false; setInfo(q.error?'QR murid gagal dimuat, gunakan input manual':'');
       setIsi(Object.fromEntries(s.data.map(x=>{const a=p.data.find(y=>y.student_id===x.student_id);return [x.student_id,{s:a?.status||'',n:a?.nilai??''}]})));
       setPop({...k,murid:s.data.map(x=>({id:x.student_id,nama:x.students?.full_name||'-',token:q.data?.find(y=>y.student_id===x.student_id)?.token}))
         .sort((a,b)=>a.nama.localeCompare(b.nama))});
     });
+  }
+  const kolom='id,nama,tanggal,class_id';
+  // pindah kelas dari dalam popup: buka kegiatan kelas itu pada tanggal yang sama, atau tawarkan membuatnya
+  async function pindahKelas(class_id){
+    if(class_id===pop.class_id) return setTujuan();
+    if(kotor.current&&!await tanya('Isian kelas ini belum disimpan. Tetap ubah kelas?')) return;
+    let ada;
+    await tunggu('Memuat kelas…',async()=>{
+      const r=await db().from('kegiatan').select(kolom+',classes(name)').eq('class_id',class_id).eq('tanggal',pop.tanggal).limit(1);
+      if(r.error) return setMsg(r.error.message);
+      ada=r.data[0]; if(!ada) setTujuan(class_id);
+    });
+    if(ada) await buka(ada);
+  }
+  async function buatDiKelas(material_id){
+    let baru;
+    await tunggu('Membuat kegiatan…',async()=>{
+      const r=await db().from('kegiatan').insert({nama:pop.nama,class_id:tujuan,tanggal:pop.tanggal,material_id:material_id||null}).select(kolom).single();
+      if(r.error) return setMsg(r.error.message);
+      baru=r.data; await muat();
+    });
+    if(baru) await buka(baru);
   }
   async function buat(e){
     e.preventDefault(); const form=e.target,d=Object.fromEntries(new FormData(form));
@@ -51,7 +86,7 @@ function Isi({me}){
     await tunggu('Membuat kegiatan…',async()=>{
       const r=await db().from('kegiatan').insert({nama:d.nama.trim(),class_id:d.class_id,tanggal:d.tanggal,material_id:d.material_id||null}).select('id,nama,tanggal,class_id').single();
       if(r.error) return setMsg(r.error.message);
-      baru=r.data; form.reset(); setKid(''); await muat();
+      baru=r.data; form.reset(); await muat();
     });
     if(baru) await buka(baru); // popup absensi dan nilai langsung muncul
   }
@@ -66,27 +101,42 @@ function Isi({me}){
       setPop(); setMsg('Absensi dan nilai disimpan');
     });
   }
-  return <><h1>Kegiatan</h1><p className="msg" role="status">{!pop&&msg}</p>
-    <form className="panel" onSubmit={buat}><h2>Tambah kegiatan baru</h2>
+  return <><h1>Kegiatan</h1><p className="msg" role="status">{!pop&&!ambil&&msg}</p>
+    <section className="panel"><div className="judul"><h2>Kelas saya ({kelas.length})</h2><button className="btn garis" onClick={()=>{setMsg('');setAmbil(true)}}>Ambil kelas</button></div>
+      {list&&!kelas.length&&<p>Belum ada kelas. Tekan Ambil kelas untuk memilih.</p>}
+      <div className="aksi">{kelas.map(k=><button key={k.class_id} className={k.class_id===kid?'btn':'btn garis'} aria-pressed={k.class_id===kid} onClick={()=>setKid(k.class_id)}>{k.classes?.name}</button>)}</div></section>
+    {ambil&&<Modal judul="Ambil kelas" tutup={()=>setAmbil(false)}><form onSubmit={simpanKelas}><p className="msg" role="alert">{msg}</p>
+      <fieldset className="centang"><legend>Pilih semua kelas yang Anda ajar</legend>{!semuaKelas.length&&<small>Belum ada kelas di kelompok ini.</small>}
+        {semuaKelas.map(k=><label key={k.id}><input type="checkbox" name="kelas" value={k.id} defaultChecked={kelas.some(x=>x.class_id===k.id)}/>{k.name}</label>)}</fieldset>
+      <div className="kaki"><button className="btn">Simpan</button></div></form></Modal>}
+    {kid&&<form className="panel" onSubmit={buat}><h2>Tambah kegiatan baru</h2>
       <input name="nama" placeholder="Nama kegiatan" required/>
-      <select name="class_id" required value={kid} onChange={e=>setKid(e.target.value)}><option value="" disabled>Pilih kelas</option>
-        {kelas.map(k=><option key={k.class_id} value={k.class_id}>{k.classes?.name}</option>)}</select>
+      <input type="hidden" name="class_id" value={kid}/>
       <label>Tanggal<input name="tanggal" type="date" defaultValue={hariIni()} required/></label>
-      <select name="material_id" defaultValue=""><option value="">Tanpa materi pelajaran</option>
+      <select key={kid} name="material_id" defaultValue=""><option value="">Tanpa materi pelajaran</option>
         {materi.filter(m=>m.material_classes.some(x=>x.class_id===kid)).map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select>
-      <button className="btn">Buat kegiatan</button></form>
-    <section className="panel"><h2>Riwayat kegiatan</h2>{!list&&<p>Memuat…</p>}{list&&!list.length&&<p>Belum ada kegiatan.</p>}
-      <div className="daftar">{list?.map(k=><div className="baris" key={k.id}><div className="info"><b>{k.nama}</b><small>{k.classes?.name} | {new Date(k.tanggal).toLocaleDateString('id-ID')}</small></div>
+      <button className="btn">Buat kegiatan</button></form>}
+    <section className="panel"><h2>Riwayat kegiatan</h2>{!list&&<p>Memuat…</p>}{list&&!riwayat.length&&<p>Belum ada kegiatan di kelas ini.</p>}
+      <div className="daftar">{riwayat?.map(k=><div className="baris" key={k.id}><div className="info"><b>{k.nama}</b><small>{k.classes?.name} | {new Date(k.tanggal).toLocaleDateString('id-ID')}</small></div>
         <button className="btn garis" onClick={()=>buka(k)}>Absensi dan nilai</button></div>)}</div></section>
-    {pop&&<Modal judul={'Absensi dan nilai: '+pop.nama} tutup={()=>setPop()}><form onSubmit={simpan}>
+    {pop&&<Modal judul={'Absensi dan nilai: '+pop.nama} tutup={()=>{setPop();setTujuan()}}>
+      {kelas.length>1&&<div className="aksi" style={{marginBottom:12}} role="group" aria-label="Ubah kelas">{kelas.map(k=>{const on=k.class_id===(tujuan||pop.class_id);
+        return <button type="button" key={k.class_id} className={on?'btn':'btn garis'} aria-pressed={on} onClick={()=>pindahKelas(k.class_id)}>{k.classes?.name}</button>})}</div>}
+      {tujuan?<form key={tujuan} onSubmit={e=>{e.preventDefault();buatDiKelas(new FormData(e.target).get('materi'))}}>
+        <p className="msg" role="alert">{msg}</p>
+        <p>Belum ada kegiatan di kelas ini pada {new Date(pop.tanggal).toLocaleDateString('id-ID')}.</p>
+        <label>Materi (nilai masuk raport hanya bila materi dipilih)<select name="materi" defaultValue=""><option value="">Tanpa materi pelajaran</option>
+          {materi.filter(m=>m.material_classes.some(x=>x.class_id===tujuan)).map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
+        <div className="kaki"><button className="btn">Buat kegiatan dan isi absensi</button></div></form>
+      :<form onSubmit={simpan}>
       <p className="msg" role="alert">{msg}</p>
       {!pop.murid.length&&<p>Belum ada murid di kelas ini. Minta Kepala Sekolah memasukkan nama murid lewat menu Kelas, lalu buka lagi.</p>}
       {pop.murid.length>0&&<><button type="button" className="btn lebar" onClick={()=>setKamera(v=>!v)}>{kamera?'Tutup kamera':'Scan QR kehadiran'}</button>
         {kamera&&<Pindai onKode={pindai}/>}<p className="msg" role="status">{info}</p><h3>Input manual dan penilaian</h3></>}
       {pop.murid.map(m=><div className="isian" key={m.id}><b>{m.nama}</b>
-        <select aria-label={'Kehadiran '+m.nama} value={isi[m.id].s} onChange={e=>ubah(m.id,{s:e.target.value})}><option value="">Belum absen</option><option value="H">Hadir</option><option value="I">Izin</option><option value="S">Sakit</option><option value="A">Alpa</option></select>
-        <select aria-label={'Nilai '+m.nama} value={isi[m.id].n} onChange={e=>ubah(m.id,{n:e.target.value})}><option value="">Belum dinilai</option><option value="0">Tidak hafal (0)</option><option value="25">Belum lancar (25)</option><option value="50">Hafal dengan pancingan (50)</option><option value="75">Hafal tapi masih kurang (75)</option><option value="100">Hafal, lancar, fasih (100)</option></select></div>)}
-      {pop.murid.length>0&&<div className="kaki"><button className="btn">Simpan</button></div>}</form></Modal>}
+        <select aria-label={'Kehadiran '+m.nama} value={isi[m.id].s} onChange={e=>{kotor.current=true;ubah(m.id,{s:e.target.value})}}><option value="">Belum absen</option><option value="H">Hadir</option><option value="I">Izin</option><option value="S">Sakit</option><option value="A">Alpa</option></select>
+        <select aria-label={'Nilai '+m.nama} value={isi[m.id].n} onChange={e=>{kotor.current=true;ubah(m.id,{n:e.target.value})}}><option value="">Belum dinilai</option><option value="0">Tidak hafal (0)</option><option value="25">Belum lancar (25)</option><option value="50">Hafal dengan pancingan (50)</option><option value="75">Hafal tapi masih kurang (75)</option><option value="100">Hafal, lancar, fasih (100)</option></select></div>)}
+      {pop.murid.length>0&&<div className="kaki"><button className="btn">Simpan</button></div>}</form>}</Modal>}
   </>
 }
 export default function P(){return <Shell aktif="/kegiatan">{me=><Isi me={me}/>}</Shell>}

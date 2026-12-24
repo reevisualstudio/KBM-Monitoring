@@ -16,7 +16,7 @@ export default function Login(){
       }catch(x){setMsg(x.message)}
     });
   }
-  return <div className="auth"><form onSubmit={submit}><h1>KBM Monitoring</h1><p>Desa Taman Buah</p>
+  return <div className="auth"><form onSubmit={submit}><img src="/logo.png" alt="" width="64" height="64"/><h1>KBM Monitoring</h1><p>Desa Taman Buah</p>
     <input name="username" placeholder="Username" required/>
     <input name="password" type="password" placeholder="Password" required/>
     <button className="btn">Masuk</button><p className="msg" role="alert">{msg}</p>

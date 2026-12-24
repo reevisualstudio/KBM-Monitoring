@@ -23,8 +23,8 @@ export default function Shell({aktif,children}){
   if(me.role!=='guru') menu.push(['/qr','qr','QR Code']);
   menu.push(['/profil','profil','Profil']);
   return <div className="shell"><nav className="side">
-    <div className="brand">KBM</div>
+    <div className="brand"><img src="/logo.png" alt="" width="30" height="30"/>KBM</div>
     {menu.map(([h,i,t])=><Link key={h} href={h} className={aktif===h?'on':''}><Ikon n={i}/>{t}</Link>)}
     <button onClick={()=>tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})})}><Ikon n="keluar"/>Keluar</button>
-  </nav><main className="main"><div className="isi">{children(me)}</div></main></div>
+  </nav><main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main></div>
 }

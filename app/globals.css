@@ -146,3 +146,7 @@ dl div{flex-direction:column;gap:2px}dd{text-align:left;overflow-wrap:anywhere}d
 .kelas b{white-space:normal;overflow-wrap:anywhere}
 .modal>div:has(.detail-kelas){max-width:640px}
 .detail-kelas .panel .daftar{max-height:none}
+
+/* logo */
+.brand{display:flex;align-items:center;gap:8px}.logo-atas{display:none}
+@media(max-width:700px){.brand{display:none}.logo-atas{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-weight:700;color:var(--utama)}}

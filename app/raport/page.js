@@ -5,9 +5,9 @@ import Shell from '../shell';
 import Modal from '../modal';
 import {tunggu} from '../loading-layar';
 import {kelasAktif} from '../profil-siswa';
-import {unduhRaport} from '../raport-pdf';
+import {unduhRaport,dataRaport} from '../raport-pdf';
 
-const salah=e=>/raport_catatan/.test(e.message)?'Jalankan dulu file 004_raport_bantuan.sql di Supabase':e.message;
+const salah=e=>/raport_periode|catatan_materi|raport_catatan/.test(e.message)?'Jalankan dulu file 004 lalu 008_raport_periode.sql di Supabase':e.message;
 // raport biasanya dibagikan sebulan setelah semester selesai, jadi Januari masih semester ganjil
 function awal(){
   const n=new Date(); n.setMonth(n.getMonth()-1,1);
@@ -18,15 +18,15 @@ function awal(){
 function Isian({s,periode,pjp,wali,tutup}){
   const [d,setD]=useState(),[msg,setMsg]=useState('');
   const kelas=kelasAktif(s);
-  useEffect(()=>{db().from('raport_catatan').select('akhlak,catatan').eq('student_id',s.id).eq('tahun',periode.tahun).eq('semester',periode.semester).maybeSingle()
-    .then(r=>r.error?setMsg(salah(r.error)):setD(r.data||{}))},[]);
+  useEffect(()=>{dataRaport(s,{class_id:kelas.class_id},periode.tahun,periode.semester).then(setD).catch(e=>setMsg(salah(e)))},[]);
   async function simpan(e){
     e.preventDefault();
     const unduh=e.nativeEvent.submitter?.value==='unduh', f=Object.fromEntries(new FormData(e.target));
+    const catatan_materi=Object.fromEntries(d.materi.map(m=>[m.id,(f['m_'+m.id]||'').trim()]).filter(x=>x[1]));
     await tunggu(unduh?'Membuat raport…':'Menyimpan…',async()=>{
       try{
         const {error}=await db().from('raport_catatan').upsert({student_id:s.id,tahun:periode.tahun,semester:periode.semester,
-          akhlak:f.akhlak||null,catatan:f.catatan.trim()||null},{onConflict:'student_id,tahun,semester'});
+          akhlak:f.akhlak||null,catatan:f.catatan.trim()||null,catatan_materi},{onConflict:'student_id,tahun,semester'});
         if(error) throw error;
         if(unduh) await unduhRaport(s,{class_id:kelas.class_id,nama:kelas.classes?.name},{...periode,pjp:f.pjp.trim(),wali:f.wali.trim()});
         setMsg(unduh?'Tersimpan dan raport diunduh':'Tersimpan');
@@ -36,6 +36,9 @@ function Isian({s,periode,pjp,wali,tutup}){
   return <Modal judul={'Raport: '+s.full_name} tutup={tutup}>
     <p className="msg" role="alert">{msg}</p>
     {!d?(!msg&&<div className="tunggu"><span className="putar"/></div>):<form onSubmit={simpan}>
+      <h3>Catatan per materi</h3>
+      {!d.materi.length&&<p>Belum ada materi untuk kelas ini.</p>}
+      {d.materi.map(m=><label key={m.id}>{m.judul} (nilai: {m.skala??'belum dinilai'})<input name={'m_'+m.id} maxLength={80} defaultValue={m.ket} placeholder="Catatan, boleh dikosongkan"/></label>)}
       <h3>Akhlak dan catatan</h3>
       <label>Akhlak<select name="akhlak" defaultValue={d.akhlak||''}><option value="">Belum diisi</option>{['A','B','C','D'].map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Catatan<textarea name="catatan" rows="4" maxLength={500} defaultValue={d.catatan||''}/></label>
@@ -51,7 +54,20 @@ function Isi({me}){
   const admin=me.role==='admin';
   const [list,setList]=useState(),[groups,setGroups]=useState([]),[staf,setStaf]=useState({kepsek:[],tugas:[]});
   const [gid,setGid]=useState(admin?'':me.group_id),[kid,setKid]=useState(''),[cari,setCari]=useState(''),[pilih,setPilih]=useState(),[msg,setMsg]=useState('');
-  const [periode,setPeriode]=useState(awal);
+  const [periode,setPeriode]=useState(),[isian,setIsian]=useState(awal);
+  useEffect(()=>{db().from('raport_periode').select('tahun,semester').maybeSingle().then(r=>{
+    if(r.error) setMsg(salah(r.error));
+    const p=r.data||awal(); setIsian(p); setPeriode(p)})},[]);
+  async function simpanPeriode(e){
+    e.preventDefault(); const tahun=isian.tahun.trim(), a=Number(tahun.slice(0,4));
+    if(!/^\d{4}\/\d{4}$/.test(tahun)||Number(tahun.slice(5))!==a+1) return setMsg('Tulis tahun ajaran seperti 2026/2027');
+    await tunggu('Menyimpan…',async()=>{
+      const p={tahun,semester:isian.semester};
+      const {error}=await db().from('raport_periode').upsert({id:1,...p});
+      if(error) return setMsg(salah(error));
+      setPeriode(p); setMsg('Semester dan tahun ajaran disimpan, berlaku untuk semua siswa');
+    });
+  }
   useEffect(()=>{if(me.role==='guru') return; (async()=>{
     const c=db(); let semua=[];
     for(let i=0;;i+=1000){
@@ -71,19 +87,21 @@ function Isi({me}){
   const masuk=(list||[]).filter(s=>!gid||s.group_id===gid);
   const kelas=[...new Map(masuk.map(kelasAktif).filter(Boolean).map(k=>[k.class_id,k.classes?.name]))];
   const tampil=masuk.filter(s=>(!kid||kelasAktif(s)?.class_id===kid)&&s.full_name.toLowerCase().includes(cari.toLowerCase()));
-  const y=new Date().getFullYear(), tahun=[y,y-1,y-2,y-3].map(a=>a+'/'+(a+1));
   return <><h1>Raport</h1><p className="msg" role="alert">{msg}</p>
+    <form className="panel" onSubmit={simpanPeriode}><h2>Semester dan tahun ajaran</h2>
+      <label>Tahun ajaran<input value={isian.tahun} onChange={e=>setIsian(p=>({...p,tahun:e.target.value}))} placeholder="2026/2027" required/></label>
+      <label>Semester<select value={isian.semester} onChange={e=>setIsian(p=>({...p,semester:Number(e.target.value)}))}><option value={1}>1 (Ganjil)</option><option value={2}>2 (Genap)</option></select></label>
+      {periode&&<p><small>Dipakai sekarang: TA {periode.tahun}, semester {periode.semester}.</small></p>}
+      <button className="btn">Simpan</button></form>
     <section className="panel saring">
       {admin&&<select aria-label="Kelompok" value={gid} onChange={e=>{setGid(e.target.value);setKid('')}}><option value="">Semua kelompok</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}
       <select aria-label="Kelas" value={kid} onChange={e=>setKid(e.target.value)}><option value="">Semua kelas</option>{kelas.map(([i,n])=><option key={i} value={i}>{n}</option>)}</select>
-      <select aria-label="Tahun ajaran" value={periode.tahun} onChange={e=>setPeriode(p=>({...p,tahun:e.target.value}))}>{tahun.map(t=><option key={t} value={t}>TA {t}</option>)}</select>
-      <select aria-label="Semester" value={periode.semester} onChange={e=>setPeriode(p=>({...p,semester:Number(e.target.value)}))}><option value={1}>Semester 1 (Ganjil)</option><option value={2}>Semester 2 (Genap)</option></select>
       <input placeholder="Cari nama…" aria-label="Cari nama" value={cari} onChange={e=>setCari(e.target.value)}/></section>
     {!list?<div className="tunggu"><span className="putar"/></div>:<section className="panel"><h2>Siswa ({tampil.length})</h2>
       {!tampil.length&&<p>Tidak ada data.</p>}
       <div className="daftar">{tampil.map(s=>{const k=kelasAktif(s);return <div className="baris" key={s.id}>
         <div className="info"><b>{s.full_name}</b><small>{s.groups?.name} | {k?.classes?.name||'Belum masuk kelas'}</small></div>
-        <button className="btn garis" disabled={!k} onClick={()=>setPilih(s)}>Buka raport</button></div>})}</div></section>}
+        <button className="btn garis" disabled={!k||!periode} onClick={()=>setPilih(s)}>Buka raport</button></div>})}</div></section>}
     {pilih&&<Isian s={pilih} periode={periode} tutup={()=>setPilih()}
       pjp={staf.kepsek.find(k=>k.group_id===pilih.group_id)?.full_name||''}
       wali={staf.tugas.find(t=>t.class_id===kelasAktif(pilih)?.class_id)?.profiles?.full_name||''}/>}

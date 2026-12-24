@@ -17,5 +17,6 @@ const P={
   target:'M12 22a10 10 0 100-20 10 10 0 000 20zM12 17a5 5 0 100-10 5 5 0 000 10zM12 12h.01',
   qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 20h.01M20 14h.01',
   bantuan:'M4 5h16v11H9l-5 4zM9.5 9a2.5 2.5 0 015 0c0 1.500-2.500 1.500-2.500 2.500M12 13.500h.01',
+  raport:'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   cari:'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'};
 export default function Ikon({n,s=22}){return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]}/></svg>}

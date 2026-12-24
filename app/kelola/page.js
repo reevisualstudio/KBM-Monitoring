@@ -17,7 +17,7 @@ function Isi(){
   async function putuskan(id,status){
     if(status==='rejected'&&!await tanya('Tolak pendaftaran ini?')) return;
     await tunggu(status==='approved'?'Menyetujui akun…':'Menolak pendaftaran…',async()=>{
-      try{await api({aksi:'putuskan',id,status});setMsg(status==='approved'?'Akun disetujui':'Akun ditolak');await muat()}catch(x){setMsg(x.message)}
+      try{await api({aksi:'putuskan',id,status});setMsg(status==='approved'?'Akun disetujui':'Akun ditolak');await muat();dispatchEvent(new Event('notif'))}catch(x){setMsg(x.message)}
     });
   }
   async function buat(e){

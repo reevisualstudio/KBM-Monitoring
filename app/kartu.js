@@ -19,7 +19,7 @@ export async function kartu(s,token){
   // logo KBM kecil; bagian paling atas kosong untuk lubang lanyard
   const logo=new Image(); logo.src='/logo.png'; await logo.decode();
   x.fillStyle='#fff'; x.beginPath(); x.arc(W/2,92,52,0,Math.PI*2); x.fill();
-  x.drawImage(logo,W/2-42,50,84,84);
+  x.drawImage(logo,W/2-52,40,104,104);
   tulis(x,s.full_name,198,44,'#fff');
   const q=document.createElement('canvas');
   await QRCode.toCanvas(q,token,{width:420,margin:1,errorCorrectionLevel:'Q'});

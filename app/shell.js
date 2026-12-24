@@ -4,14 +4,25 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {db} from './client';
 import Ikon from './ikon';
-import Modal from './modal';
-import Pengaturan from './pengaturan';
 import {t as terjemah} from './bahasa';
 let simpan; // profil disimpan agar pindah menu langsung tampil
 export default function Shell({aktif,children}){
-  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[atur,setAtur]=useState(true),[pesan,setPesan]=useState(0);
+  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({});
   useEffect(()=>{if(!me) return; document.documentElement.dataset.tema=me.tema;
-    if(me.role==='admin') db().from('bantuan').select('id').is('balasan',null).then(r=>setPesan(r.data?.length||0))},[me]);
+    // angka kuning di menu: pendaftar menunggu persetujuan dan bantuan yang belum dijawab
+    const hitung=async()=>{
+      const baru={};
+      if(me.role!=='guru'){
+        let q=db().from('profiles').select('id').eq('status','pending');
+        q=me.role==='kepsek'?q.eq('role','guru').eq('group_id',me.group_id):q.in('role',['guru','kepsek']);
+        baru['/kelola']=(await q).data?.length||0;
+      }
+      if(me.role==='admin') baru['/bantuan']=(await db().from('bantuan').select('id').is('balasan',null)).data?.length||0;
+      setNotif(baru);
+    };
+    hitung(); const ulang=setInterval(hitung,60000);
+    addEventListener('notif',hitung); addEventListener('focus',hitung);
+    return()=>{clearInterval(ulang);removeEventListener('notif',hitung);removeEventListener('focus',hitung)}},[me]);
   useEffect(()=>{(async()=>{const c=db();const {data:{session}}=await c.auth.getSession();
     if(!session) return location.replace('/');
     const {data,error}=await c.from('profiles').select('id,full_name,username,phone,photo_path,role,group_id,bahasa,tema,sudah_atur').eq('id',session.user.id).single();
@@ -25,13 +36,13 @@ export default function Shell({aktif,children}){
   if(me.role==='admin') menu.push(['/kelompok','peta','Kelompok']);
   if(me.role==='guru') menu.push(['/kegiatan','tambah','Kegiatan']);
   menu.push(me.role==='guru'?['/kehadiran','kalender','Kehadiran']:['/rekap','kalender','Rekap']);
+  if(me.role!=='guru') menu.push(['/raport','raport','Raport']);
   if(me.role!=='guru') menu.push(['/qr','qr','QR Code']);
   menu.push(['/bantuan','bantuan','Bantuan']);
   menu.push(['/profil','profil','Profil']);
   return <div className="shell"><nav className="side">
     <div className="brand"><img src="/logo.png" alt="" width="30" height="30"/>KBM</div>
-    {menu.map(([h,i,t])=><Link key={h} href={h} className={aktif===h?'on':''}><Ikon n={i}/>{terjemah(me.bahasa,t)}{h==='/bantuan'&&pesan>0&&<em className="angka">{pesan}</em>}</Link>)}
+    {menu.map(([h,i,t])=><Link key={h} href={h} className={aktif===h?'on':''}><Ikon n={i}/>{terjemah(me.bahasa,t)}{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>)}
     <button onClick={()=>tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})})}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
-  </nav><main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main>
-    {!me.sudah_atur&&atur&&<Modal judul={terjemah(me.bahasa,'Pengaturan akun')} tutup={()=>setAtur(false)}><Pengaturan me={me}/></Modal>}</div>
+  </nav><main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main></div>
 }

@@ -156,8 +156,9 @@ dl div{flex-direction:column;gap:2px}dd{text-align:left;overflow-wrap:anywhere}d
 .side a,.side button,.side .brand{color:#fff}
 .side a:hover,.side button:hover{background:#ffffff26;color:#fff}
 .side a.on{background:#ffd60a;color:#06391c}
-.brand img{background:#fff;border-radius:8px}
+.brand img{border-radius:50%}
 .angka{margin-left:auto;min-width:18px;padding:0 5px;border-radius:9px;background:#ffd60a;color:#06391c;font-style:normal;font-size:11px;text-align:center}
 /* mode gelap */
 [data-tema=gelap]{color-scheme:dark;--teks:#e8eeeb;--redup:#9aa8a1;--garis:#2b3531;--dasar:#111614;--lembut:#1f3129;--utama:#3fae7c}
 [data-tema=gelap] :is(.panel,.folder,.akses:not(.utama),.murid,.kelas,.kelas.on,input,select,textarea,.btn.garis,.ikon-btn,.modal>div,.cari,.tabel th,.layar>div){background:#1a211e}
+.foto{width:96px;height:96px;border-radius:50%;object-fit:cover}

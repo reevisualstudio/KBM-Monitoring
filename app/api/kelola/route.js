@@ -1,0 +1,42 @@
+import {createClient} from '@supabase/supabase-js';
+export const dynamic='force-dynamic';
+const gagal=(error,status=400)=>Response.json({error},{status});
+
+// Memastikan pemanggil adalah admin atau kepsek yang sudah disetujui
+async function periksa(req){
+  const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
+  const {data:{user}}=await db.auth.getUser(req.headers.get('authorization')?.replace('Bearer ',''));
+  if(!user) return {db};
+  const {data:me}=await db.from('profiles').select('role,status,group_id').eq('id',user.id).single();
+  return {db,me:me?.status==='approved'&&['admin','kepsek'].includes(me.role)?me:null};
+}
+export async function GET(req){
+  const {db,me}=await periksa(req);
+  if(!me) return gagal('Silakan login sebagai Admin atau Kepala Sekolah',403);
+  let q=db.from('profiles').select('id,full_name,username,phone,groups(name)').eq('role','guru').eq('status','pending');
+  if(me.role==='kepsek') q=q.eq('group_id',me.group_id);
+  const [a,g]=await Promise.all([q,db.from('groups').select('id,name').order('name')]);
+  if(a.error||g.error) return gagal((a.error||g.error).message,500);
+  return Response.json({role:me.role,antre:a.data,groups:g.data});
+}
+export async function POST(req){
+  const {db,me}=await periksa(req);
+  if(!me) return gagal('Tidak berwenang',403);
+  const b=await req.json();
+  if(b.aksi==='putuskan'){
+    if(!['approved','rejected'].includes(b.status)) return gagal('Status tidak valid');
+    let q=db.from('profiles').update({status:b.status}).eq('id',b.id).eq('role','guru').eq('status','pending');
+    if(me.role==='kepsek') q=q.eq('group_id',me.group_id);
+    const {data,error}=await q.select('id');
+    if(error||!data.length) return gagal(error?.message||'Data tidak ditemukan');
+    return Response.json({ok:true});
+  }
+  if(me.role!=='admin') return gagal('Hanya Admin',403);
+  const u=(b.username||'').trim().toLowerCase();
+  if(!b.nama||!b.group||!/^[a-z0-9._]{3,30}$/.test(u)||!(b.password?.length>=8)) return gagal('Data belum lengkap atau tidak valid');
+  const {data,error}=await db.auth.admin.createUser({email:`${u}@kbm.example.com`,password:b.password,email_confirm:true});
+  if(error) return gagal(error.message);
+  const p=await db.from('profiles').insert({id:data.user.id,username:u,full_name:b.nama,group_id:b.group,role:'kepsek',status:'approved'});
+  if(p.error){await db.auth.admin.deleteUser(data.user.id);return gagal(p.error.message)}
+  return Response.json({ok:true});
+}

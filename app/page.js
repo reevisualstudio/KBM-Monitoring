@@ -16,5 +16,6 @@ export default function Login(){
   return <form onSubmit={submit}><h1>KBM Monitoring</h1>
     <input name="username" placeholder="Username" required style={s}/>
     <input name="password" type="password" placeholder="Password" required style={s}/>
-    <button disabled={busy} style={s}>{busy?'Memproses…':'Masuk'}</button><p role="alert">{msg}</p></form>
+    <button disabled={busy} style={s}>{busy?'Memproses…':'Masuk'}</button><p role="alert">{msg}</p>
+    <a href="/daftar">Daftar sebagai Guru</a></form>
 }

@@ -27,7 +27,7 @@ function Isi({me}){
     const ids=(t.data||[]).map(x=>x.class_id);
     const [m,k,s]=await Promise.all([
       c.from('materials').select('id,title,material_classes(class_id)').eq('group_id',me.group_id),
-      c.from('kegiatan').select('id,nama,tanggal,class_id,classes(name)').in('class_id',ids).order('tanggal',{ascending:false}).limit(200),
+      c.from('kegiatan').select('id,nama,tanggal,class_id,material_id,classes(name)').in('class_id',ids).order('tanggal',{ascending:false}).limit(200),
       c.from('classes').select('id,name').eq('group_id',me.group_id).order('name')]);
     const e=t.error||m.error||k.error||s.error; if(e) setMsg(e.message);
     setKelas((t.data||[]).sort((a,b)=>(a.classes?.name||'').localeCompare(b.classes?.name||''))); setMateri(m.data||[]); setList(k.data||[]); setSemuaKelas(s.data||[]);
@@ -54,11 +54,11 @@ function Isi({me}){
       const q=await c.from('student_qr_codes').select('student_id,token').in('student_id',s.data.map(x=>x.student_id));
       setMsg(''); setKamera(false); setTujuan(); setKid(k.class_id); kotor.current=false; setInfo(q.error?'QR murid gagal dimuat, gunakan input manual':'');
       setIsi(Object.fromEntries(s.data.map(x=>{const a=p.data.find(y=>y.student_id===x.student_id);return [x.student_id,{s:a?.status||'',n:a?.nilai??''}]})));
-      setPop({...k,murid:s.data.map(x=>({id:x.student_id,nama:x.students?.full_name||'-',token:q.data?.find(y=>y.student_id===x.student_id)?.token}))
+      setPop({...k,materi:k.material_id||'',murid:s.data.map(x=>({id:x.student_id,nama:x.students?.full_name||'-',token:q.data?.find(y=>y.student_id===x.student_id)?.token}))
         .sort((a,b)=>a.nama.localeCompare(b.nama))});
     });
   }
-  const kolom='id,nama,tanggal,class_id';
+  const kolom='id,nama,tanggal,class_id,material_id';
   // pindah kelas dari dalam popup: buka kegiatan kelas itu pada tanggal yang sama, atau tawarkan membuatnya
   async function pindahKelas(class_id){
     if(class_id===pop.class_id) return setTujuan();
@@ -84,7 +84,7 @@ function Isi({me}){
     e.preventDefault(); const form=e.target,d=Object.fromEntries(new FormData(form));
     let baru;
     await tunggu('Membuat kegiatan…',async()=>{
-      const r=await db().from('kegiatan').insert({nama:d.nama.trim(),class_id:d.class_id,tanggal:d.tanggal,material_id:d.material_id||null}).select('id,nama,tanggal,class_id').single();
+      const r=await db().from('kegiatan').insert({nama:d.nama.trim(),class_id:d.class_id,tanggal:d.tanggal,material_id:d.material_id||null}).select('id,nama,tanggal,class_id,material_id').single();
       if(r.error) return setMsg(r.error.message);
       baru=r.data; form.reset(); await muat();
     });
@@ -95,10 +95,16 @@ function Isi({me}){
     const kosong=pop.murid.filter(m=>!isi[m.id].s).length;
     if(kosong&&!await tanya(kosong+' murid belum diabsen dan akan dicatat Alpa. Lanjutkan?')) return;
     const baris=pop.murid.map(m=>({kegiatan_id:pop.id,student_id:m.id,status:isi[m.id].s||'A',nilai:isi[m.id].n===''?null:Number(isi[m.id].n)}));
+    const gantiMateri=pop.materi!==(pop.material_id||'');
+    if(gantiMateri&&pop.material_id&&pop.murid.some(m=>isi[m.id].n!=='')&&!await tanya('Materi diubah. Nilai di kegiatan ini akan dihitung untuk materi yang baru. Lanjutkan?')) return;
     await tunggu('Menyimpan absensi dan nilai…',async()=>{
+      if(gantiMateri){
+        const r=await db().rpc('ubah_materi_kegiatan',{k:String(pop.id),m:pop.materi||null});
+        if(r.error) return setMsg(r.error.code==='PGRST202'?'Jalankan dulu file 006_ubah_materi.sql di Supabase':r.error.message);
+      }
       const {error}=await db().from('presensi').upsert(baris,{onConflict:'kegiatan_id,student_id'});
       if(error) return setMsg(error.message);
-      setPop(); setMsg('Absensi dan nilai disimpan');
+      setPop(); setMsg('Absensi dan nilai disimpan'); await muat();
     });
   }
   return <><h1>Kegiatan</h1><p className="msg" role="status">{!pop&&!ambil&&msg}</p>
@@ -131,6 +137,9 @@ function Isi({me}){
       :<form onSubmit={simpan}>
       <p className="msg" role="alert">{msg}</p>
       {!pop.murid.length&&<p>Belum ada murid di kelas ini. Minta Kepala Sekolah memasukkan nama murid lewat menu Kelas, lalu buka lagi.</p>}
+      <label>Materi pelajaran<select value={pop.materi} onChange={e=>{const v=e.target.value;kotor.current=true;setPop(p=>({...p,materi:v}))}}><option value="">Tanpa materi pelajaran</option>
+        {materi.filter(m=>m.material_classes.some(x=>x.class_id===pop.class_id)).map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
+      {!pop.materi&&<p><small>Nilai masuk raport hanya bila materi dipilih.</small></p>}
       {pop.murid.length>0&&<><button type="button" className="btn lebar" onClick={()=>setKamera(v=>!v)}>{kamera?'Tutup kamera':'Scan QR kehadiran'}</button>
         {kamera&&<Pindai onKode={pindai}/>}<p className="msg" role="status">{info}</p><h3>Input manual dan penilaian</h3></>}
       {pop.murid.map(m=><div className="isian" key={m.id}><b>{m.nama}</b>

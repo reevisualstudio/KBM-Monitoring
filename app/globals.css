@@ -35,3 +35,4 @@ input:focus,select:focus{outline:0;border-color:#2f6bff;box-shadow:0 0 0 4px #2f
 @media(max-width:760px){.shell{flex-direction:column}.side{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:14px}
 .brand{width:100%;margin:0 8px 6px}.brand span{display:inline;margin-left:6px}.main{border-radius:22px 22px 0 0;padding:18px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid #e8ebf7}.scroll{overflow-x:auto}

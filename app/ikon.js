@@ -15,5 +15,6 @@ const P={
   tambah:'M5 4h14v16H5zM12 8v8M8 12h8',
   kalender:'M4 6h16v15H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4',
   target:'M12 22a10 10 0 100-20 10 10 0 000 20zM12 17a5 5 0 100-10 5 5 0 000 10zM12 12h.01',
+  qr:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 20h.01M20 14h.01',
   cari:'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'};
 export default function Ikon({n,s=22}){return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]}/></svg>}

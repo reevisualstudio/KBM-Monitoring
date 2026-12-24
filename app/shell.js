@@ -20,6 +20,7 @@ export default function Shell({aktif,children}){
   if(me.role==='admin') menu.push(['/kelompok','peta','Kelompok']);
   if(me.role==='guru') menu.push(['/kegiatan','tambah','Kegiatan']);
   menu.push(me.role==='guru'?['/kehadiran','kalender','Kehadiran']:['/rekap','kalender','Rekap']);
+  if(me.role!=='guru') menu.push(['/qr','qr','QR Code']);
   menu.push(['/profil','profil','Profil']);
   return <div className="shell"><nav className="side">
     <div className="brand">KBM</div>

@@ -6,7 +6,7 @@ const hari=d=>d.toLocaleDateString('en-CA'), tgl=t=>new Date(t).toLocaleDateStri
 const KKM=70; // nilai 75 dan 100 dihitung tercapai
 export function useRentang(){
   const n=new Date();
-  const [dari,setDari]=useState(hari(new Date(n.getFullYear(),n.getMonth(),1))),[sampai,setSampai]=useState(hari(n));
+  const [dari,setDari]=useState(hari(new Date(n.getFullYear(),n.getMonth(),1))),[sampai,setSampai]=useState(hari(new Date(n.getFullYear(),n.getMonth()+1,0)));
   return {dari,sampai,filter:<section className="panel saring">
     <label>Dari tanggal<input type="date" value={dari} onChange={e=>setDari(e.target.value)}/></label>
     <label>Sampai tanggal<input type="date" value={sampai} onChange={e=>setSampai(e.target.value)}/></label></section>};

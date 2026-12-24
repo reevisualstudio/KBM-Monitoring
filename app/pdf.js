@@ -1,6 +1,6 @@
 // Pustaka PDF dimuat hanya saat dibutuhkan agar aplikasi tetap ringan
 const janji={};
-const muat=src=>janji[src]??=new Promise((ok,gagal)=>{const s=document.createElement('script');s.src=src;s.onload=ok;
+export const muat=src=>janji[src]??=new Promise((ok,gagal)=>{const s=document.createElement('script');s.src=src;s.onload=ok;
   s.onerror=()=>{delete janji[src];s.remove();gagal(new Error('Pembuat PDF gagal dimuat, cek internet'))};document.head.appendChild(s)});
 export async function pdfBaru(opsi){
   await muat('https://cdn.jsdelivr.net/npm/jspdf@4.0.0/dist/jspdf.umd.min.js');

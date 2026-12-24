@@ -1,5 +1,6 @@
 'use client';
 import {tunggu} from './loading-layar';
+import {tanya} from './konfirmasi';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {db} from './client';
@@ -32,7 +33,7 @@ export default function Shell({aktif,children}){
   const menu=[['/dashboard','home','Beranda'],['/kelas','folder','Kelas'],['/siswa','siswa','Siswa']];
   if(me.role!=='guru') menu.push(['/kelola','cek','Setujui']);
   if(me.role!=='guru') menu.push(['/guru','guru','Guru']);
-  if(me.role==='kepsek') menu.push(['/materi','buku','Materi']);
+  if(me.role!=='guru') menu.push(['/materi','buku','Materi']);
   if(me.role==='admin') menu.push(['/kelompok','peta','Kelompok']);
   if(me.role==='guru') menu.push(['/kegiatan','tambah','Kegiatan']);
   menu.push(me.role==='guru'?['/kehadiran','kalender','Kehadiran']:['/rekap','kalender','Rekap']);
@@ -43,6 +44,6 @@ export default function Shell({aktif,children}){
   return <div className="shell"><nav className="side">
     <div className="brand"><img src="/logo.png" alt="" width="30" height="30"/>KBM</div>
     {menu.map(([h,i,t])=><Link key={h} href={h} className={aktif===h?'on':''}><Ikon n={i}/>{terjemah(me.bahasa,t)}{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>)}
-    <button onClick={()=>tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})})}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
+    <button onClick={async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})})}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
   </nav><main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main></div>
 }

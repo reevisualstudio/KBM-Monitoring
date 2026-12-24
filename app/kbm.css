@@ -1,0 +1,9 @@
+.kbm{max-width:30rem;margin:0 auto;padding:1.5rem 1rem;font-family:system-ui,sans-serif}
+.kbm h1{font-size:1.5rem;color:#14532d}
+.kbm input,.kbm select,.kbm button{width:100%;box-sizing:border-box;font:inherit;padding:.7rem;margin:.3rem 0;border:1px solid #94a3b8;border-radius:6px}
+.kbm button{background:#166534;color:#fff;border:0;cursor:pointer}
+.kbm button:disabled{opacity:.6}
+.kbm li{list-style:none;border-bottom:1px solid #cbd5e1;padding:.6rem 0}
+.kbm ul{padding:0}
+.kbm .dua{display:flex;gap:.5rem}
+.kbm .tolak{background:#b91c1c}

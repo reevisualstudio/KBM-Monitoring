@@ -30,11 +30,26 @@ export async function dataRaport(s,kelas,tahun,semester){
     akhlak:n.data?.akhlak||'', catatan:n.data?.catatan||''};
 }
 
+// bingkai batik kawung, digambar sebagai vektor agar tetap tajam saat dicetak
+function bingkaiBatik(doc){
+  doc.setDrawColor(0); doc.setFillColor(0);
+  doc.setLineWidth(.6); doc.rect(8,8,194,281);
+  doc.setLineWidth(.25); doc.rect(15,15,180,267);
+  doc.setLineWidth(.2);
+  const kelopak=(x,y,ax,ay)=>{ // satu daun kawung mengarah diagonal
+    const dx=ax*2.5, dy=ay*2.5, px=-ay*.95, py=ax*.95;
+    doc.lines([[dx*.2+px,dy*.2+py,dx*.8+px,dy*.8+py,dx,dy],[-dx*.2-px,-dy*.2-py,-dx*.8-px,-dy*.8-py,-dx,-dy]],x+ax*.35,y+ay*.35,[1,1],'S',true);
+  };
+  const motif=(x,y)=>{for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]) kelopak(x,y,a,b); doc.circle(x,y,.3,'F')};
+  const sisi=(panjang,n,titik)=>{const j=panjang/n; for(let i=0;i<n;i++){motif(...titik(i*j)); doc.circle(...titik((i+.5)*j),.4,'F')}};
+  sisi(187,31,d=>[11.5+d,11.5]); sisi(274,45,d=>[198.5,11.5+d]);
+  sisi(187,31,d=>[198.5-d,285.5]); sisi(274,45,d=>[11.5,285.5-d]);
+}
+
 export async function unduhRaport(s,kelas,{tahun,semester,pjp,wali}){
   const d=await dataRaport(s,kelas,tahun,semester);
   const doc=await pdfBaru({unit:'mm',format:'a4'});
   const logo=new Image(); logo.src='/ppg.png'; await logo.decode();
-  const bingkai=new Image(); bingkai.src='/bingkai.png'; await bingkai.decode();
   const tengah=(t,y,u)=>{doc.setFontSize(u);doc.text(t,105,y,{align:'center'})};
   const gaya={theme:'grid',styles:{font:'times',fontSize:9.5,textColor:0,lineColor:0,lineWidth:.2,cellPadding:1},
     headStyles:{fillColor:255,textColor:0,fontStyle:'bold',halign:'center'}};
@@ -69,6 +84,6 @@ export async function unduhRaport(s,kelas,{tahun,semester,pjp,wali}){
   [['Orang Tua','.......................',47],['PJP Kelompok',pjp,105],['Wali Kelas',wali,162]].forEach(([judul,nama,x])=>{
     doc.text(judul,x,y+7,{align:'center'}); doc.text(nama||'.......................',x,y+27,{align:'center',maxWidth:52});
   });
-  for(let i=1;i<=doc.getNumberOfPages();i++){doc.setPage(i); doc.addImage(bingkai,'PNG',-5,-6,220,309,'bingkai','FAST')}
+  for(let i=1;i<=doc.getNumberOfPages();i++){doc.setPage(i); bingkaiBatik(doc)}
   doc.save('Raport '+s.full_name+' '+tahun.replace('/','-')+' semester '+semester+'.pdf');
 }

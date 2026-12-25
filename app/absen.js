@@ -71,7 +71,7 @@ export async function unduhAbsen(me,dari,sampai,kid){
       for(const k of riwayat) if(k.class_id===kl.id&&k.material_id) for(const p of k.presensi) if(p.student_id===id&&p.nilai!=null) nilai[k.material_id]=p.nilai;
       const capai=materiKelas.filter(x=>nilai[x]>=70).length; jumlahTarget+=materiKelas.length?capai/materiKelas.length:0;
       const n=hitung.reduce((a,b)=>a+b,0);
-      perAnak.push({id,nama,ngaji:[hitung[0],n]});
+      perAnak.push({id,nama});
       return [i+1,nama,...sel,...hitung,...hitung.map(v=>persen(v,n)),persen(capai,materiKelas.length)];
     });
     const n=total.reduce((a,b)=>a+b,0), minggu=[];
@@ -105,15 +105,15 @@ export async function unduhAbsen(me,dari,sampai,kid){
       doc.setFillColor(...WARNA[i]); doc.rect(x,g+46-p*38,9,p*38,'F');
       doc.text(persen(total[i],n),x+4.5,g+44-p*38,{align:'center'}); doc.text(label,x+4.5,g+51,{align:'center'});
     });
-    // rekap sebulan per anak: ngaji kelompok dan pengajian muda/i
+    // rekap pengajian muda/i sebulan per anak
     if(me.role!=='guru'){
       const sel=v=>v&&v[1]?v[0]+'/'+v[1]+' ('+persen(v[0],v[1])+')':'-';
       autoTable(doc,{startY:g-4,margin:{left:95,right:8},theme:'grid',
         styles:{fontSize:6.5,halign:'center',cellPadding:.8,lineColor:0,lineWidth:.15,textColor:0},
         headStyles:{fillColor:[255,168,102],textColor:0},columnStyles:{0:{halign:'left',cellWidth:55}},
-        head:[[{content:'REKAP KEHADIRAN PER ANAK, '+judul+' (hadir/jumlah pengajian)',colSpan:5}],
-          ['NAMA','NGAJI KELOMPOK','MUDA/I KELOMPOK','MUDA/I DESA','MUDA/I DAERAH']],
-        body:perAnak.map(a=>[a.nama,sel(a.ngaji),...['kelompok','desa','daerah'].map(t=>sel(muda[bulan]?.[a.id]?.[t]))])});
+        head:[[{content:'REKAP KEHADIRAN PER ANAK, '+judul+' (hadir/jumlah pengajian)',colSpan:4}],
+          ['NAMA','MUDA/I KELOMPOK','MUDA/I DESA','MUDA/I DAERAH']],
+        body:perAnak.map(a=>[a.nama,...['kelompok','desa','daerah'].map(t=>sel(muda[bulan]?.[a.id]?.[t]))])});
     }
   }
   if(!halaman) return beritahu('Belum ada kegiatan yang bisa ditampilkan');

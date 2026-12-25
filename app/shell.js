@@ -42,6 +42,7 @@ export default function Shell({aktif,children}){
   if(me.role!=='kepsek') menu.push(['/kehadiran','kalender','Kehadiran']);
   if(me.role!=='guru') menu.push(['/rekap','kalender','Rekap']);
   if(me.role!=='guru') menu.push(['/raport','raport','Raport']);
+  if(me.role!=='guru') menu.push(['/pengajian','masjid','Desa & Daerah']);
   if(me.role!=='guru') menu.push(['/qr','qr','QR Code']);
   menu.push(['/bantuan','bantuan','Bantuan']);
   menu.push(['/profil','profil','Profil']);

@@ -22,7 +22,7 @@ export async function kartu(s,token){
   x.drawImage(logo,W/2-52,40,104,104);
   tulis(x,s.full_name,198,44,'#fff');
   const q=document.createElement('canvas');
-  await QRCode.toCanvas(q,token,{width:420,margin:1,errorCorrectionLevel:'Q'});
+  await QRCode.toCanvas(q,location.origin+'/anak/'+token,{width:420,margin:1,errorCorrectionLevel:'Q'});
   x.strokeStyle='#1d6b4f'; x.lineWidth=6; x.strokeRect(94,321,450,450);
   x.drawImage(q,109,336,420,420);
   tulis(x,s.groups?.name||'-',H-95,40,'#fff');

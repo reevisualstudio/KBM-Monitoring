@@ -16,7 +16,8 @@ function Isi({me}){
   const [semuaKelas,setSemuaKelas]=useState([]),[ambil,setAmbil]=useState();
   const [tujuan,setTujuan]=useState(),kotor=useRef(false); // kelas tujuan yang belum punya kegiatan; isian belum disimpan
   const ubah=(id,v)=>setIsi(o=>({...o,[id]:{...o[id],...v}}));
-  async function pindai(token){
+  async function pindai(isiQr){
+    const token=isiQr.trim().split('/').pop();
     const m=pop.murid.find(x=>x.token===token);
     if(!m) return setInfo('QR ini bukan milik murid di kelas ini');
     const {error}=await db().from('presensi').upsert({kegiatan_id:pop.id,student_id:m.id,status:'H'},{onConflict:'kegiatan_id,student_id'});

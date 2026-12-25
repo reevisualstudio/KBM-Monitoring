@@ -16,7 +16,7 @@ export function ProfilSiswa({siswa:s,atur,tutup,ubah,hapus}){
   const kelas=kelasAktif(s);
   useEffect(()=>{(async()=>{
     const {data}=await db().from('student_qr_codes').select('token').eq('student_id',s.id).maybeSingle();
-    setQr(data?await QRCode.toDataURL(data.token,{width:360,margin:1}):'');
+    setQr(data?await QRCode.toDataURL(location.origin+'/anak/'+data.token,{width:360,margin:1}):'');
     if(!kelas) return setGuru('-');
     const g=await db().rpc('guru_kelas',{c:kelas.class_id});
     setGuru(g.error?'Gagal memuat':g.data.map(x=>x.full_name).join(', ')||'Belum ada guru');

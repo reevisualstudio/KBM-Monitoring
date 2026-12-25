@@ -1,6 +1,6 @@
 'use client';
 import {tunggu} from './loading-layar';
-import {tanya,beritahu} from './konfirmasi';
+import {tanya} from './konfirmasi';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {db} from './client';
@@ -8,7 +8,7 @@ import Ikon from './ikon';
 import {t as terjemah} from './bahasa';
 let simpan; // profil disimpan agar pindah menu langsung tampil
 export default function Shell({aktif,children}){
-  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({});
+  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState('');
   useEffect(()=>{if(!me) return; document.documentElement.dataset.tema=me.tema;
     // angka kuning di menu: pendaftar menunggu persetujuan dan bantuan yang belum dijawab
     const hitung=async()=>{
@@ -25,7 +25,8 @@ export default function Shell({aktif,children}){
     addEventListener('notif',hitung); addEventListener('focus',hitung);
     return()=>{clearInterval(ulang);removeEventListener('notif',hitung);removeEventListener('focus',hitung)}},[me]);
   useEffect(()=>{if(!me||!sessionStorage.getItem('baru_masuk')) return; sessionStorage.removeItem('baru_masuk');
-    beritahu('Login berhasil. Selamat datang, '+me.full_name)},[me]);
+    setSalam('Login berhasil. Selamat datang, '+me.full_name)},[me]);
+  useEffect(()=>{if(!salam) return; const w=setTimeout(()=>setSalam(''),3500); return()=>clearTimeout(w)},[salam]);
   useEffect(()=>{(async()=>{const c=db();const {data:{session}}=await c.auth.getSession();
     if(!session) return location.replace('/');
     const {data,error}=await c.from('profiles').select('id,full_name,username,phone,photo_path,role,group_id,bahasa,tema,sudah_atur').eq('id',session.user.id).single();
@@ -48,5 +49,5 @@ export default function Shell({aktif,children}){
     <div className="brand"><img src="/logo.png" alt="" width="30" height="30"/>KBM</div>
     {menu.map(([h,i,t])=><Link key={h} href={h} className={aktif===h?'on':''}><Ikon n={i}/>{terjemah(me.bahasa,t)}{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>)}
     <button onClick={async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})})}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
-  </nav><main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main></div>
+  </nav><main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main>{salam&&<div className="salam" role="status">{salam}</div>}</div>
 }

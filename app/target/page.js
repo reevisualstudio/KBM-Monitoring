@@ -19,7 +19,7 @@ function Isi({me}){
     const v=anggota.filter(i=>i in nilai).map(i=>nilai[i]), lulus=v.filter(n=>n>=KKM).length;
     return {total:anggota.length,dinilai:v.length,lulus,rata:v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):'-',p:anggota.length?Math.round(lulus/anggota.length*100):0};
   }
-  return <><h1>PENCAPAIAN MATERI</h1><p className="msg" role="alert">{msg}</p>
+  return <><h1>Pencapaian Materi</h1><p className="msg" role="alert">{msg}</p>
     {!d&&<div className="tunggu"><span className="putar"/></div>}
     {d&&!d.m.length&&<p>Belum ada materi. Kepala Sekolah dapat menambahkannya di menu Materi.</p>}
     {d?.m.map(m=><section className="panel" key={m.id}><h2>{m.title}</h2>

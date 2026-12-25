@@ -175,3 +175,9 @@ dl div{flex-direction:column;gap:2px}dd{text-align:left;overflow-wrap:anywhere}d
 .pembuka .tengah{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:18px}
 .pembuka .muat{width:100%;max-width:320px;text-align:center;font-weight:700}.pembuka .bar{background:#ecf3f0}.pembuka .bar i{background:#128a34;transition:none}
 .dash .gauge path,.dash .bar i{transition:none}
+
+/* notif sambutan, lingkaran kelompok, judul kelompok */
+.salam{position:fixed;z-index:40;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:11px 18px;border-radius:12px;background:#046a30;color:#fff;font-weight:600;box-shadow:0 10px 30px #0003;animation:muncul .3s ease-out}
+.folder .atas{display:flex;justify-content:space-between;align-items:center;gap:8px}.folder .atas b{margin:0}
+.lingkar{width:58px;height:58px}.folder .lingkar{color:var(--utama)}.lingkar circle+circle{transition:none}
+h2.kepala{margin:22px 0 10px;font-size:17px;color:var(--utama)}

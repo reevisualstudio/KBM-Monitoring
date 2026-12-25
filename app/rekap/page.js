@@ -25,7 +25,7 @@ function Isi({me}){
   }
   if(me.role==='guru') return <p>Khusus Admin dan Kepala Sekolah.</p>;
   return <><h1>Rekap</h1>
-    <div className="tab">{[['hadir','Laporan kehadiran'],['target','PENCAPAIAN MATERI']].map(([k,t])=><button key={k} className={tab===k?'on':''} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t}</button>)}</div>
+    <div className="tab">{[['hadir','Laporan kehadiran'],['target','Pencapaian Materi']].map(([k,t])=><button key={k} className={tab===k?'on':''} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t}</button>)}</div>
     {r.filter}
     {<section className="panel saring">
       {me.role==='admin'&&<select aria-label="Kelompok" value={gid} onChange={e=>{setGid(e.target.value);setKid('')}}><option value="">Semua kelompok</option>{kelompok.map(([i,n])=><option key={i} value={i}>{n}</option>)}</select>}

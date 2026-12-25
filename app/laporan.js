@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {Fragment,useEffect,useState} from 'react';
 import {db} from './client';
 const persen=(a,b)=>b?Math.round(a/b*100):0;
 const hari=d=>d.toLocaleDateString('en-CA'), tgl=t=>new Date(t).toLocaleDateString('id-ID');
@@ -27,7 +27,7 @@ export function Kehadiran({me,dari,sampai,ids,hapus,versi}){
   },[dari,sampai,versi]);
   const kelas={};
   for(const k of (d?.[0]||[]).filter(k=>!ids||ids.includes(k.class_id))){
-    const x=kelas[k.class_id]??={nama:[k.classes?.name,k.classes?.groups?.name].filter(Boolean).join(', '),keg:[],murid:{},h:0,n:0};
+    const x=kelas[k.class_id]??={kelompok:k.classes?.groups?.name||'-',nama:[k.classes?.name,k.classes?.groups?.name].filter(Boolean).join(', '),keg:[],murid:{},h:0,n:0};
     x.keg.push(k);
     for(const p of k.presensi){
       const s=x.murid[p.student_id]??={nama:p.students?.full_name||'-',H:0,I:0,S:0,A:0};
@@ -35,12 +35,13 @@ export function Kehadiran({me,dari,sampai,ids,hapus,versi}){
     }
   }
   return <>{status}{d&&!Object.keys(kelas).length&&<p>Tidak ada kegiatan pada tanggal tersebut.</p>}
-    {Object.entries(kelas).map(([id,x])=><section className="panel" key={id}><h2>{x.nama}: {persen(x.h,x.n)}% hadir</h2>
+    {Object.entries(kelas).sort((a,b)=>a[1].kelompok.localeCompare(b[1].kelompok)||a[1].nama.localeCompare(b[1].nama)).map(([id,x],i,semua)=><Fragment key={id}>
+      {x.kelompok!==semua[i-1]?.[1].kelompok&&<h2 className="kepala">Kelompok {x.kelompok}</h2>}<section className="panel"><h2>{x.nama}: {persen(x.h,x.n)}% hadir</h2>
       <div className="tabel"><table><thead><tr><th>Nama murid</th><th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th><th>%</th></tr></thead>
         <tbody>{Object.entries(x.murid).map(([i,s])=><tr key={i}><td>{s.nama}</td><td>{s.H}</td><td>{s.I}</td><td>{s.S}</td><td>{s.A}</td><td>{persen(s.H,s.H+s.I+s.S+s.A)}%</td></tr>)}</tbody></table></div>
       <h3>Kegiatan yang dilaporkan</h3>
       {x.keg.map(k=><div className="baris" key={k.id}><div className="info"><b>{k.nama}</b><small>{tgl(k.tanggal)} | {k.profiles?.full_name} | {k.presensi.filter(p=>p.status==='H').length} dari {k.presensi.length} hadir</small></div>{hapus&&<button className="btn garis bahaya" onClick={()=>hapus(k)}>Hapus</button>}</div>)}
-    </section>)}</>;
+    </section></Fragment>)}</>;
 }
 export function Target({dari,sampai,ids}){
   const [d,status]=useAmbil(()=>Promise.all([

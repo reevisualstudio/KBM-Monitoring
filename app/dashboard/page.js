@@ -7,6 +7,11 @@ import Ikon from '../ikon';
 const KAT=['Usia Dini','PAUD','Caberawit','PraRemaja','Remaja','PraNikah 1','PraNikah 2','PraNikah 3','PraNikah 4','Usia Nikah'];
 const RUMPUN=[['Anak-anak','#4a7fa7',KAT.slice(0,3)],['Remaja','#1d6b4f',KAT.slice(3,5)],['PraNikah','#b7893f',KAT.slice(5,9)],['Usia Nikah','#a45a52',KAT.slice(9)]];
 let cache;
+function Lingkar({p}){
+  return <svg className="cincin lingkar" viewBox="0 0 44 44" role="img" aria-label={Math.round(p)+'%'}>
+    <circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" pathLength="100" strokeDasharray={`${p} 100`} style={{opacity:p?1:0}}/>
+    <text x="22" y="26" textAnchor="middle">{Math.round(p)}%</text></svg>;
+}
 // angka 0 sampai 1 selama 1,2 detik, diulang setiap Beranda dibuka
 function useNaik(siap){
   const [f,setF]=useState(0);
@@ -37,7 +42,7 @@ function Isi({me}){
       <Link className="akses" href="/kelas"><Ikon n="folder"/><b>Kelas</b><small>{d.k} kelas</small></Link>
       <Link className="akses" href="/profil"><Ikon n="profil"/><b>Profil</b><small>{me.full_name}</small></Link></div>
     <h2>Kelompok</h2><div className="grid">{d.g.map(g=>{const n=d.s.filter(x=>x.group_id===g.id).length;
-      return <Link className="folder" href="/siswa" key={g.id}><Ikon n="masjid" s={34}/><b>{g.name}</b><small>{n} murid, {Math.round(persen(n)*f)}%</small></Link>})}</div>
+      return <Link className="folder" href="/siswa" key={g.id}><div className="atas"><Ikon n="masjid" s={34}/><Lingkar p={persen(n)*f}/></div><b>{g.name}</b><small>{n} murid</small></Link>})}</div>
     <section className="panel"><h2>Kategori per kelompok</h2><div className="scroll"><table>
       <thead><tr><th>Kategori</th>{d.g.map(g=><th key={g.id}>{g.name}</th>)}<th>Total</th></tr></thead>
       <tbody>{KAT.map(k=><tr key={k}><td>{k}</td>{d.g.map(g=><td key={g.id}>{d.s.filter(x=>x.group_id===g.id&&x.category===k).length}</td>)}<td><b>{d.s.filter(x=>x.category===k).length}</b></td></tr>)}</tbody></table></div></section>

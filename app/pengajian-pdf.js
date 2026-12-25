@@ -16,12 +16,12 @@ const urut=(a,b)=>a.kelompok.localeCompare(b.kelompok)||a.nama.localeCompare(b.n
 // murid: [{id,nama,kelompok}], status: {student_id:'H'}
 export async function unduhKegiatan(k,murid,status){
   const doc=await pdfBaru({unit:'mm',format:'a4'});
-  const judul=judulPengajian(k.tingkat,k.kelompok), isi=murid.filter(m=>status[m.id]).sort(urut);
+  const judul=judulPengajian(k.tingkat,k.kelompok), isi=[...murid].sort(urut);
   const n=x=>isi.filter(m=>status[m.id]===x).length;
   kepala(doc,judul,tgl(k.tanggal));
-  autoTable(doc,{...gaya,startY:26,head:[['No','Nama','Kelompok','Kehadiran']],body:isi.map((m,i)=>[i+1,m.nama,m.kelompok,STATUS[status[m.id]]])});
+  autoTable(doc,{...gaya,startY:26,head:[['No','Nama','Kelompok','Kehadiran']],body:isi.map((m,i)=>[i+1,m.nama,m.kelompok,STATUS[status[m.id]]||'Belum diisi'])});
   autoTable(doc,{...gaya,startY:doc.lastAutoTable.finalY+5,head:[['Hadir','Izin','Sakit','Alpa','Persentase hadir']],
-    body:[[n('H'),n('I'),n('S'),n('A'),(isi.length?Math.round(n('H')/isi.length*100):0)+'%']]});
+    body:[[n('H'),n('I'),n('S'),n('A'),(n('H')+n('I')+n('S')+n('A')?Math.round(n('H')/(n('H')+n('I')+n('S')+n('A'))*100)+'%':'-')]]});
   doc.save(judul.replace('/','-')+' '+k.tanggal+'.pdf');
 }
 
@@ -34,10 +34,10 @@ export async function unduhBulanan(bulan,bagian){
     kepala(doc,b.judul,'Bulan '+nama);
     if(!b.kegiatan.length) return doc.text('Belum ada pengajian pada bulan ini.',14,32);
     const total={H:0,n:0};
-    const isi=b.murid.filter(m=>b.kegiatan.some(k=>b.hadir[k.id]?.[m.id])).sort(urut).map((m,no)=>{
+    const isi=[...b.murid].sort(urut).map((m,no)=>{
       const s=b.kegiatan.map(k=>b.hadir[k.id]?.[m.id]||'-'), n=s.filter(x=>x!=='-').length, h=s.filter(x=>x==='H').length;
       total.H+=h; total.n+=n;
-      return [no+1,m.nama,m.kelompok,...s,h,Math.round(h/n*100)+'%'];
+      return [no+1,m.nama,m.kelompok,...s,h,n?Math.round(h/n*100)+'%':'-'];
     });
     autoTable(doc,{...gaya,startY:26,styles:{...gaya.styles,fontSize:b.kegiatan.length>12?6:8.5,halign:'center'},
       columnStyles:{1:{halign:'left',cellWidth:55},2:{halign:'left',cellWidth:30}},

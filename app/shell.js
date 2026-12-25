@@ -1,11 +1,12 @@
 'use client';
 import {tunggu} from './loading-layar';
 import {tanya} from './konfirmasi';
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import Link from 'next/link';
 import {db} from './client';
 import Ikon from './ikon';
 import {t as terjemah} from './bahasa';
+let geser=0; // posisi geser menu bawah di HP
 let simpan; // profil disimpan agar pindah menu langsung tampil
 export default function Shell({aktif,children}){
   const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState('');
@@ -32,6 +33,12 @@ export default function Shell({aktif,children}){
     const {data,error}=await c.from('profiles').select('id,full_name,username,phone,photo_path,role,group_id,bahasa,tema,sudah_atur').eq('id',session.user.id).single();
     if(error) return setMsg('Gagal memuat profil: '+error.message);
     setMe(simpan=data)})()},[]);
+  const menuRef=useCallback(n=>{
+    if(!n) return; n.scrollLeft=geser;
+    const on=n.querySelector('a.on'); if(!on) return;
+    if(on.offsetLeft<n.scrollLeft) n.scrollLeft=on.offsetLeft;
+    else if(on.offsetLeft+on.offsetWidth>n.scrollLeft+n.clientWidth) n.scrollLeft=on.offsetLeft+on.offsetWidth-n.clientWidth;
+  },[]);
   if(!me) return <div className="awal">{msg==='Memuat…'&&<span className="putar"/>}<p>{msg}</p></div>;
   const menu=[['/dashboard','home','Beranda'],['/kelas','folder','Kelas'],['/siswa','siswa','Siswa']];
   if(me.role!=='guru') menu.push(['/kelola','cek','Setujui']);
@@ -44,9 +51,10 @@ export default function Shell({aktif,children}){
   if(me.role!=='guru') menu.push(['/raport','raport','Raport']);
   if(me.role!=='guru') menu.push(['/pengajian','masjid','Desa & Daerah']);
   if(me.role!=='guru') menu.push(['/qr','qr','QR Code']);
+  if(me.role==='admin') menu.push(['/setelan','setelan','Setelan']);
   menu.push(['/bantuan','bantuan','Bantuan']);
   menu.push(['/profil','profil','Profil']);
-  return <div className="shell"><nav className="side">
+  return <div className="shell"><nav className="side" ref={menuRef} onScroll={e=>{geser=e.currentTarget.scrollLeft}}>
     <div className="brand"><img src="/logo.png" alt="" width="30" height="30"/>KBM</div>
     {menu.map(([h,i,t])=><Link key={h} href={h} className={aktif===h?'on':''}><Ikon n={i}/>{terjemah(me.bahasa,t)}{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>)}
     <button onClick={async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})})}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>

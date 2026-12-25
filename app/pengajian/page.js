@@ -101,17 +101,20 @@ function Isi({me}){
       setMsg(error?salah(error):data.length?'Pengajian dihapus':'Tidak bisa dihapus: tidak punya izin'); await muatList();
     });
   }
+  // murid yang tercatat hadir/tidak, ditambah peserta di daftar
+  const hadirDan=(kegiatan,hadir)=>siswa.filter(s=>kegiatan.some(k=>hadir[k.id]?.[s.id]||peserta(k).some(p=>p.id===s.id)));
   const unduhSatu=k=>tunggu('Membuat PDF…',async()=>{
     try{
-      const h=(await ambilHadir([k.id]))[k.id];
-      if(!h) return beritahu('Kehadiran pengajian ini belum diisi');
-      await unduhKegiatan(lengkap(k),siswa,h);
+      const h=(await ambilHadir([k.id]))[k.id]||{};
+      const murid=hadirDan([k],{[k.id]:h});
+      if(!murid.length) return beritahu('Belum ada murid. Tambahkan dulu di tab Daftar murid.');
+      await unduhKegiatan(lengkap(k),murid,h);
     }catch(e){beritahu(salah(e))}
   });
   const unduhSebulan=()=>tunggu('Membuat PDF bulanan…',async()=>{
     try{
       const hadir=await ambilHadir(list.map(k=>k.id));
-      const bagian=(judul,kegiatan)=>({judul,kegiatan,hadir,murid:siswa});
+      const bagian=(judul,kegiatan)=>({judul,kegiatan,hadir,murid:hadirDan(kegiatan,hadir)});
       const kelompok=(admin?groups.filter(g=>!gid||g.id===gid):groups.filter(g=>g.id===me.group_id));
       await unduhBulanan(bulan,[
         ...kelompok.map(g=>bagian(judulPengajian('kelompok',g.name),list.filter(k=>k.group_id===g.id))),
@@ -140,7 +143,7 @@ function Isi({me}){
         {tingkat==='kelompok'&&pilihKelompok}
         <label>Tanggal pengajian<input type="date" value={tanggal} onChange={e=>setTanggal(e.target.value)} required/></label>
         <button className="btn">Isi kehadiran</button></form>
-      <section className="panel"><div className="judul"><h2>Riwayat pengajian</h2><button className="btn" onClick={unduhSebulan}>Unduh PDF sebulan</button></div>
+      <section className="panel"><div className="judul"><h2>Riwayat pengajian</h2><button className="btn" disabled={!list.length} onClick={unduhSebulan}>Unduh PDF sebulan</button></div>
         <label>Bulan<input type="month" value={bulan} onChange={e=>e.target.value&&setBulan(e.target.value)}/></label>
         {!list.length&&<p>Belum ada pengajian pada bulan ini.</p>}
         <div className="daftar">{list.map(k=><div className="baris" key={k.id}><div className="info"><b>{judulPengajian(k.tingkat,namaKelompok(k.group_id))}</b><small>{new Date(k.tanggal+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</small></div>

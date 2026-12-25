@@ -2,6 +2,7 @@
 import autoTable from 'jspdf-autotable';
 import {db} from './client';
 import {pdfBaru} from './pdf';
+import {gambarPencapaian} from './pencapaian-pdf';
 
 // nilai dari guru (0-100) diubah ke skala raport 0-4
 export const SKALA=['BELUM HAFAL','KURANG','CUKUP','BAIK','SANGAT BAIK'];
@@ -22,7 +23,7 @@ export async function dataRaport(s,kelas,tahun,semester){
     if(x.nilai!=null&&x.kegiatan.material_id) nilai[x.kegiatan.material_id]=x.nilai; // nilai terbaru dipakai
   const materi=m.data
     .filter(x=>x.id in nilai||!x.target_date||(x.target_date>=dari&&x.target_date<=sampai))
-    .map(x=>({id:x.id,judul:x.title,ket:n.data?.catatan_materi?.[x.id]||'',skala:x.id in nilai?Math.round(nilai[x.id]/25):null}));
+    .map(x=>({id:x.id,target:x.target_date,judul:x.title,ket:n.data?.catatan_materi?.[x.id]||'',skala:x.id in nilai?Math.round(nilai[x.id]/25):null}));
   const dinilai=materi.filter(x=>x.skala!=null);
   return {materi,
     rata:dinilai.length?Math.round(dinilai.reduce((a,x)=>a+x.skala,0)/(dinilai.length*4)*100)+'%':'-',
@@ -46,9 +47,7 @@ function bingkaiBatik(doc){
   sisi(187,31,d=>[198.5-d,285.5]); sisi(274,45,d=>[11.5,285.5-d]);
 }
 
-export async function unduhRaport(s,kelas,{tahun,semester,pjp,wali}){
-  const d=await dataRaport(s,kelas,tahun,semester);
-  const doc=await pdfBaru({unit:'mm',format:'a4'});
+async function gambarRaport(doc,s,kelas,d,{tahun,semester,pjp,wali}){
   const logo=new Image(); logo.src='/ppg.png'; await logo.decode();
   const tengah=(t,y,u)=>{doc.setFontSize(u);doc.text(t,105,y,{align:'center'})};
   const gaya={theme:'grid',styles:{font:'times',fontSize:9.5,textColor:0,lineColor:0,lineWidth:.2,cellPadding:1},
@@ -85,5 +84,18 @@ export async function unduhRaport(s,kelas,{tahun,semester,pjp,wali}){
     doc.text(judul,x,y+7,{align:'center'}); doc.text(nama||'.......................',x,y+27,{align:'center',maxWidth:52});
   });
   for(let i=1;i<=doc.getNumberOfPages();i++){doc.setPage(i); bingkaiBatik(doc)}
-  doc.save('Raport '+s.full_name+' '+tahun.replace('/','-')+' semester '+semester+'.pdf');
+}
+
+export async function unduhRaport(s,kelas,{tahun,semester,pjp,wali,jenis='raport'}){ // jenis: raport, grafik, keduanya
+  const d=await dataRaport(s,kelas,tahun,semester);
+  const doc=await pdfBaru({unit:'mm',format:'a4'});
+  if(jenis!=='grafik') await gambarRaport(doc,s,kelas,d,{tahun,semester,pjp,wali});
+  if(jenis!=='raport'){
+    if(jenis==='keduanya') doc.addPage();
+    const periode='TA '+tahun+', semester '+semester;
+    await gambarPencapaian(doc,{nama:s.full_name,kelompok:s.groups?.name,kelas:kelas.nama,periode,
+      materi:d.materi.map((x,i)=>({no:i+1,judul:x.judul,target:x.target,n:x.skala==null?null:x.skala*25}))});
+  }
+  const depan={raport:'Raport ',grafik:'Grafik pencapaian ',keduanya:'Raport dan grafik '}[jenis];
+  doc.save(depan+s.full_name+' '+tahun.replace('/','-')+' semester '+semester+'.pdf');
 }

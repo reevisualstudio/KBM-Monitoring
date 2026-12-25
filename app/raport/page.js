@@ -16,26 +16,35 @@ function awal(){
 }
 
 function Isian({s,periode,pjp,wali,tutup}){
-  const [d,setD]=useState(),[msg,setMsg]=useState('');
+  const [d,setD]=useState(),[msg,setMsg]=useState(''),[opsi,setOpsi]=useState();
   const kelas=kelasAktif(s);
   useEffect(()=>{dataRaport(s,{class_id:kelas.class_id},periode.tahun,periode.semester).then(setD).catch(e=>setMsg(salah(e)))},[]);
   async function simpan(e){
     e.preventDefault();
     const unduh=e.nativeEvent.submitter?.value==='unduh', f=Object.fromEntries(new FormData(e.target));
     const catatan_materi=Object.fromEntries(d.materi.map(m=>[m.id,(f['m_'+m.id]||'').trim()]).filter(x=>x[1]));
-    await tunggu(unduh?'Membuat raport…':'Menyimpan…',async()=>{
+    await tunggu('Menyimpan…',async()=>{
       try{
         const {error}=await db().from('raport_catatan').upsert({student_id:s.id,tahun:periode.tahun,semester:periode.semester,
           akhlak:f.akhlak||null,catatan:f.catatan.trim()||null,catatan_materi},{onConflict:'student_id,tahun,semester'});
         if(error) throw error;
-        if(unduh) await unduhRaport(s,{class_id:kelas.class_id,nama:kelas.classes?.name},{...periode,pjp:f.pjp.trim(),wali:f.wali.trim()});
-        setMsg(unduh?'Tersimpan dan raport diunduh':'Tersimpan');
+        setMsg('Tersimpan');
+        if(unduh) setOpsi({pjp:f.pjp.trim(),wali:f.wali.trim()});
       }catch(x){setMsg(salah(x))}
     });
   }
+  const unduh=jenis=>tunggu('Membuat PDF…',async()=>{
+    try{await unduhRaport(s,{class_id:kelas.class_id,nama:kelas.classes?.name},{...periode,...opsi,jenis}); setMsg('PDF diunduh')}
+    catch(x){setMsg(salah(x))}
+  });
   return <Modal judul={'Raport: '+s.full_name} tutup={tutup}>
     <p className="msg" role="alert">{msg}</p>
-    {!d?(!msg&&<div className="tunggu"><span className="putar"/></div>):<form onSubmit={simpan}>
+    {opsi&&<div style={{display:'grid',gap:8}}><h3>Pilih yang akan diunduh</h3>
+      <button type="button" className="btn lebar" onClick={()=>unduh('raport')}>Unduh raport</button>
+      <button type="button" className="btn lebar" onClick={()=>unduh('grafik')}>Unduh grafik</button>
+      <button type="button" className="btn lebar" onClick={()=>unduh('keduanya')}>Unduh keduanya (1 PDF, 2 halaman)</button>
+      <button type="button" className="btn garis lebar" onClick={()=>{setOpsi();setMsg('')}}>Kembali</button></div>}
+    <div hidden={!!opsi}>{!d?(!msg&&<div className="tunggu"><span className="putar"/></div>):<form onSubmit={simpan}>
       <h3>Catatan per materi</h3>
       {!d.materi.length&&<p>Belum ada materi untuk kelas ini.</p>}
       {d.materi.map(m=><label key={m.id}>{m.judul} (nilai: {m.skala??'belum dinilai'})<input name={'m_'+m.id} maxLength={80} defaultValue={m.ket} placeholder="Catatan, boleh dikosongkan"/></label>)}
@@ -46,7 +55,7 @@ function Isian({s,periode,pjp,wali,tutup}){
       <label>PJP Kelompok<input name="pjp" defaultValue={pjp}/></label>
       <label>Wali Kelas<input name="wali" defaultValue={wali}/></label>
       <div className="kaki"><button className="btn garis" value="simpan">Simpan</button><button className="btn" value="unduh">Simpan dan unduh PDF</button></div>
-    </form>}
+    </form>}</div>
   </Modal>;
 }
 

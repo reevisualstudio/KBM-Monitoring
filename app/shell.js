@@ -1,6 +1,6 @@
 'use client';
 import {tunggu} from './loading-layar';
-import {tanya} from './konfirmasi';
+import {tanya,beritahu} from './konfirmasi';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {db} from './client';
@@ -24,6 +24,8 @@ export default function Shell({aktif,children}){
     hitung(); const ulang=setInterval(hitung,60000);
     addEventListener('notif',hitung); addEventListener('focus',hitung);
     return()=>{clearInterval(ulang);removeEventListener('notif',hitung);removeEventListener('focus',hitung)}},[me]);
+  useEffect(()=>{if(!me||!sessionStorage.getItem('baru_masuk')) return; sessionStorage.removeItem('baru_masuk');
+    beritahu('Login berhasil. Selamat datang, '+me.full_name)},[me]);
   useEffect(()=>{(async()=>{const c=db();const {data:{session}}=await c.auth.getSession();
     if(!session) return location.replace('/');
     const {data,error}=await c.from('profiles').select('id,full_name,username,phone,photo_path,role,group_id,bahasa,tema,sudah_atur').eq('id',session.user.id).single();

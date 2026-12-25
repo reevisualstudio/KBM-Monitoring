@@ -23,7 +23,7 @@ export async function unduhAbsen(me,dari,sampai,kid){
   const [riwayat,kelas,materi]=await Promise.all([semua(keg),
     semua(()=>c.from('classes').select('id,name,groups(name),class_students(student_id,end_date,students(full_name))').order('name').order('id')),
     semua(()=>c.from('materials').select('id,material_classes(class_id)').order('id'))]);
-  const periode=riwayat.filter(k=>k.tanggal>=dari&&(!kid||k.class_id===kid));
+  const periode=riwayat.filter(k=>k.tanggal>=dari&&(!kid||[].concat(kid).includes(k.class_id)));
   if(!periode.length) return beritahu('Belum ada kegiatan pada tanggal tersebut');
   const doc=await pdfBaru({unit:'mm',format:'a4',orientation:'landscape'});
   let halaman=0;

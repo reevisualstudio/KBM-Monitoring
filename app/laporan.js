@@ -42,7 +42,7 @@ export function Kehadiran({me,dari,sampai,ids,hapus,versi}){
       {x.keg.map(k=><div className="baris" key={k.id}><div className="info"><b>{k.nama}</b><small>{tgl(k.tanggal)} | {k.profiles?.full_name} | {k.presensi.filter(p=>p.status==='H').length} dari {k.presensi.length} hadir</small></div>{hapus&&<button className="btn garis bahaya" onClick={()=>hapus(k)}>Hapus</button>}</div>)}
     </section>)}</>;
 }
-export function Target({dari,sampai}){
+export function Target({dari,sampai,ids}){
   const [d,status]=useAmbil(()=>Promise.all([
     db().from('materials').select('id,title,target_date,material_classes(class_id)').order('target_date'),
     db().from('classes').select('id,name,groups(name),class_students(student_id,end_date)'),
@@ -50,7 +50,7 @@ export function Target({dari,sampai}){
       .gte('tanggal',dari||'1900-01-01').lte('tanggal',sampai||'2999-12-31').order('tanggal')]),[dari,sampai]);
   const [materi,kelas,keg]=d||[[],[],[]];
   const baris=materi.flatMap(m=>m.material_classes.map(x=>{
-    const k=kelas.find(y=>y.id===x.class_id); if(!k) return null;
+    const k=kelas.find(y=>y.id===x.class_id); if(!k||(ids&&!ids.includes(k.id))) return null;
     const anggota=k.class_students.filter(a=>!a.end_date).map(a=>a.student_id), nilai={};
     for(const g of keg) if(g.material_id===m.id&&g.class_id===k.id)
       for(const p of g.presensi) if(p.nilai!=null) nilai[p.student_id]=p.nilai; // nilai terbaru dipakai

@@ -6,6 +6,7 @@ import {tunggu} from '../loading-layar';
 import Unduh from '../unduh';
 import {unduhAbsen} from '../absen';
 import Shell from '../shell';
+import PerAnak from '../pencapaian-anak';
 import {Kehadiran,Target,useRentang} from '../laporan';
 function Isi({me}){
   const ref=useRef(),r=useRentang(),[tab,setTab]=useState('hadir');
@@ -24,13 +25,14 @@ function Isi({me}){
   }
   if(me.role==='guru') return <p>Khusus Admin dan Kepala Sekolah.</p>;
   return <><h1>Rekap</h1>
-    <div className="tab">{[['hadir','Laporan kehadiran'],['target','Target pembelajaran']].map(([k,t])=><button key={k} className={tab===k?'on':''} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t}</button>)}</div>
+    <div className="tab">{[['hadir','Laporan kehadiran'],['target','PENCAPAIAN MATERI']].map(([k,t])=><button key={k} className={tab===k?'on':''} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t}</button>)}</div>
     {r.filter}
-    {tab==='hadir'&&<section className="panel saring">
+    {<section className="panel saring">
       {me.role==='admin'&&<select aria-label="Kelompok" value={gid} onChange={e=>{setGid(e.target.value);setKid('')}}><option value="">Semua kelompok</option>{kelompok.map(([i,n])=><option key={i} value={i}>{n}</option>)}</select>}
       <select aria-label="Kelas" value={kid} onChange={e=>setKid(e.target.value)}><option value="">Semua kelas</option>{pilihan.map(k=><option key={k.id} value={k.id}>{k.name}{!gid&&', '+k.groups?.name}</option>)}</select></section>}
-    <Unduh sasaran={ref} judul={tab==='hadir'?'Laporan kehadiran':'Laporan target materi'} dari={r.dari} sampai={r.sampai}
-      buat={tab==='hadir'?()=>kid?unduhAbsen(me,r.dari,r.sampai,kid):beritahu('Pilih satu kelas dulu untuk mengunduh'):undefined}/>
-    <div ref={ref}>{tab==='hadir'?<Kehadiran me={me} dari={r.dari} sampai={r.sampai} ids={ids} hapus={hapus} versi={versi}/>:<Target dari={r.dari} sampai={r.sampai}/>}</div></>;
+    <Unduh sasaran={ref} judul={tab==='hadir'?'Laporan kehadiran':'Pencapaian materi'} dari={r.dari} sampai={r.sampai}
+      buat={tab==='hadir'?()=>unduhAbsen(me,r.dari,r.sampai,ids):undefined}/>
+    <div ref={ref}>{tab==='hadir'?<Kehadiran me={me} dari={r.dari} sampai={r.sampai} ids={ids} hapus={hapus} versi={versi}/>:<Target dari={r.dari} sampai={r.sampai} ids={ids}/>}</div>
+    {tab==='target'&&<PerAnak me={me} ids={ids} dari={r.dari} sampai={r.sampai}/>}</>;
 }
 export default function P(){return <Shell aktif="/rekap">{me=><Isi me={me}/>}</Shell>}

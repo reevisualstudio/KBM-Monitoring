@@ -15,21 +15,36 @@ async function semua(buat){
     hasil=hasil.concat(data); if(data.length<1000) return hasil;
   }
 }
+// kehadiran pengajian muda/i per anak: {bulan:{student_id:{kelompok:[hadir,total],desa:..,daerah:..}}}
+async function pengajianMudaI(me,dari,sampai){
+  const hasil={}; if(me.role==='guru') return hasil;
+  let data;
+  try{data=await semua(()=>db().from('pengajian_hadir').select('pengajian_id,student_id,status,pengajian!inner(tingkat,tanggal)')
+    .gte('pengajian.tanggal',dari).lte('pengajian.tanggal',sampai).order('pengajian_id').order('student_id'))}
+  catch(e){if(['42P01','PGRST200','PGRST205'].includes(e.code)) return hasil; throw e} // 009 belum dijalankan
+  for(const x of data){
+    const n=((hasil[x.pengajian.tanggal.slice(0,7)]??={})[x.student_id]??={})[x.pengajian.tingkat]??=[0,0];
+    if(x.status==='H') n[0]++; n[1]++;
+  }
+  return hasil;
+}
 export async function unduhAbsen(me,dari,sampai,kid){
   if(!dari||!sampai||dari>sampai) return beritahu('Isi tanggal dengan benar');
   const c=db();
   const keg=()=>{let q=c.from('kegiatan').select('id,tanggal,class_id,material_id,presensi(student_id,status,nilai,students(full_name))').lte('tanggal',sampai).order('tanggal').order('id');
     return me.role==='guru'?q.eq('guru_id',me.id):q};
-  const [riwayat,kelas,materi]=await Promise.all([semua(keg),
+  const [riwayat,kelas,materi,muda]=await Promise.all([semua(keg),
     semua(()=>c.from('classes').select('id,name,groups(name),class_students(student_id,end_date,students(full_name))').order('name').order('id')),
-    semua(()=>c.from('materials').select('id,material_classes(class_id)').order('id'))]);
+    semua(()=>c.from('materials').select('id,material_classes(class_id)').order('id')),
+    pengajianMudaI(me,dari,sampai)]);
   const periode=riwayat.filter(k=>k.tanggal>=dari&&(!kid||[].concat(kid).includes(k.class_id)));
-  if(!periode.length) return beritahu('Belum ada kegiatan pada tanggal tersebut');
+  if(!periode.length&&!Object.keys(muda).length) return beritahu('Belum ada kegiatan pada tanggal tersebut');
   const doc=await pdfBaru({unit:'mm',format:'a4',orientation:'landscape'});
   let halaman=0;
-  for(const bulan of [...new Set(periode.map(k=>k.tanggal.slice(0,7)))]) for(const kl of kelas){
+  for(const bulan of [...new Set([...periode.map(k=>k.tanggal.slice(0,7)),...Object.keys(muda)])].sort()) for(const kl of kelas){
     const kg=periode.filter(k=>k.class_id===kl.id&&k.tanggal.startsWith(bulan));
-    if(!kg.length) continue;
+    const ikut=(!kid||[].concat(kid).includes(kl.id))&&kl.class_students.some(a=>!a.end_date&&muda[bulan]?.[a.student_id]);
+    if(!kg.length&&!ikut) continue;
     if(halaman++) doc.addPage();
     const [y,m]=bulan.split('-').map(Number), tanggal=[];
     for(let d=1;d<=new Date(y,m,0).getDate();d++){
@@ -42,7 +57,7 @@ export async function unduhAbsen(me,dari,sampai,kid){
     for(const a of kl.class_students) if(!a.end_date) murid[a.student_id]=a.students?.full_name||'-';
     for(const k of kg) for(const p of k.presensi) murid[p.student_id]??=p.students?.full_name||'-';
     const materiKelas=materi.filter(x=>x.material_classes.some(z=>z.class_id===kl.id)).map(x=>x.id);
-    const total=[0,0,0,0]; let jumlahTarget=0;
+    const total=[0,0,0,0], perAnak=[]; let jumlahTarget=0;
     const isi=Object.entries(murid).sort((a,b)=>a[1].localeCompare(b[1])).map(([id,nama],i)=>{
       const hitung=[0,0,0,0];
       const sel=tanggal.map(t=>{
@@ -56,6 +71,7 @@ export async function unduhAbsen(me,dari,sampai,kid){
       for(const k of riwayat) if(k.class_id===kl.id&&k.material_id) for(const p of k.presensi) if(p.student_id===id&&p.nilai!=null) nilai[k.material_id]=p.nilai;
       const capai=materiKelas.filter(x=>nilai[x]>=70).length; jumlahTarget+=materiKelas.length?capai/materiKelas.length:0;
       const n=hitung.reduce((a,b)=>a+b,0);
+      perAnak.push({id,nama,ngaji:[hitung[0],n]});
       return [i+1,nama,...sel,...hitung,...hitung.map(v=>persen(v,n)),persen(capai,materiKelas.length)];
     });
     const n=total.reduce((a,b)=>a+b,0), minggu=[];
@@ -89,6 +105,16 @@ export async function unduhAbsen(me,dari,sampai,kid){
       doc.setFillColor(...WARNA[i]); doc.rect(x,g+46-p*38,9,p*38,'F');
       doc.text(persen(total[i],n),x+4.5,g+44-p*38,{align:'center'}); doc.text(label,x+4.5,g+51,{align:'center'});
     });
+    // rekap sebulan per anak: ngaji kelompok dan pengajian muda/i
+    if(me.role!=='guru'){
+      const sel=v=>v&&v[1]?v[0]+'/'+v[1]+' ('+persen(v[0],v[1])+')':'-';
+      autoTable(doc,{startY:g-4,margin:{left:95,right:8},theme:'grid',
+        styles:{fontSize:6.5,halign:'center',cellPadding:.8,lineColor:0,lineWidth:.15,textColor:0},
+        headStyles:{fillColor:[255,168,102],textColor:0},columnStyles:{0:{halign:'left',cellWidth:55}},
+        head:[[{content:'REKAP KEHADIRAN PER ANAK, '+judul+' (hadir/jumlah pengajian)',colSpan:5}],
+          ['NAMA','NGAJI KELOMPOK','MUDA/I KELOMPOK','MUDA/I DESA','MUDA/I DAERAH']],
+        body:perAnak.map(a=>[a.nama,sel(a.ngaji),...['kelompok','desa','daerah'].map(t=>sel(muda[bulan]?.[a.id]?.[t]))])});
+    }
   }
   if(!halaman) return beritahu('Belum ada kegiatan yang bisa ditampilkan');
   doc.save('Absen '+dari+' sampai '+sampai+'.pdf');

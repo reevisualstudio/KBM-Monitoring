@@ -7,7 +7,8 @@ import {tanya,beritahu} from '../konfirmasi';
 import {tunggu} from '../loading-layar';
 import {TINGKAT,STATUS,judulPengajian,unduhKegiatan,unduhBulanan} from '../pengajian-pdf';
 
-const MUDA=['Remaja','PraNikah 1','PraNikah 2','PraNikah 3','PraNikah 4','Usia Nikah'];
+// muda/i: usia 12 tahun ke atas, dihitung dari tanggal lahir
+const usia=t=>{if(!t) return null; const l=new Date(t+'T00:00'), n=new Date(); return n.getFullYear()-l.getFullYear()-(n<new Date(n.getFullYear(),l.getMonth(),l.getDate())?1:0)};
 const hariIni=()=>new Date().toLocaleDateString('en-CA');
 const salah=e=>['42P01','PGRST205'].includes(e.code)?'Jalankan dulu file 009_pengajian.sql di Supabase':e.message;
 async function semua(buat){
@@ -37,10 +38,10 @@ function Isi({me}){
   async function muatDasar(){
     try{
       const [g,s,a]=await Promise.all([db().from('groups').select('id,name').order('name'),
-        semua(()=>{let q=db().from('students').select('id,full_name,category,group_id,groups(name)').order('full_name').order('id'); return admin?q:q.eq('group_id',me.group_id)}),
+        semua(()=>{let q=db().from('students').select('id,full_name,birth_date,group_id,groups(name)').order('full_name').order('id'); return admin?q:q.eq('group_id',me.group_id)}),
         semua(()=>db().from('pengajian_anggota').select('student_id').order('student_id'))]);
       setGroups(g.data||[]); setGid(v=>v||g.data?.[0]?.id||'');
-      setSiswa(s.map(x=>({id:x.id,nama:x.full_name,kategori:x.category,group_id:x.group_id,kelompok:x.groups?.name||'-'})));
+      setSiswa(s.map(x=>({id:x.id,nama:x.full_name,umur:usia(x.birth_date),group_id:x.group_id,kelompok:x.groups?.name||'-'})));
       setAnggota(new Set(a.map(x=>x.student_id))); setSiap(true);
     }catch(e){setMsg(salah(e))}
   }
@@ -126,8 +127,8 @@ function Isi({me}){
   }
   const cocok=s=>s.nama.toLowerCase().includes(cari.toLowerCase());
   const terdaftar=siswa.filter(s=>anggota.has(s.id)&&cocok(s));
-  const calon=siswa.filter(s=>!anggota.has(s.id)&&cocok(s)&&(kat==='semua'||MUDA.includes(s.kategori)));
-  const baris=(s,tombol)=><div className="baris" key={s.id}><div className="info"><b>{s.nama}</b><small>{s.kelompok} | {s.kategori||'-'}</small></div>{tombol}</div>;
+  const calon=siswa.filter(s=>!anggota.has(s.id)&&cocok(s)&&(kat==='semua'||s.umur>=12));
+  const baris=(s,tombol)=><div className="baris" key={s.id}><div className="info"><b>{s.nama}</b><small>{s.kelompok} | {s.umur==null?'Tanggal lahir belum diisi':s.umur+' tahun'}</small></div>{tombol}</div>;
   const pilihKelompok=admin&&<label>Kelompok<select value={gid} onChange={e=>setGid(e.target.value)}>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>;
 
   return <><h1>Desa &amp; Daerah</h1><p className="msg" role="status">{!pop&&msg}</p>
@@ -152,7 +153,7 @@ function Isi({me}){
         <div className="daftar">{terdaftar.map(s=>baris(s,<button className="btn garis bahaya" onClick={()=>daftar([s.id],false)}>Keluarkan</button>))}</div></section>
       <section className="panel"><div className="judul"><h2>Tambah murid ({calon.length})</h2>
           <button className="btn" disabled={!calon.length} onClick={async()=>await tanya('Tambahkan '+calon.length+' murid ke daftar?')&&daftar(calon.map(s=>s.id),true)}>Tambah semua</button></div>
-        <label>Tampilkan<select value={kat} onChange={e=>setKat(e.target.value)}><option value="muda">Remaja sampai Usia Nikah</option><option value="semua">Semua kategori</option></select></label>
+        <label>Tampilkan<select value={kat} onChange={e=>setKat(e.target.value)}><option value="muda">Usia 12 tahun ke atas</option><option value="semua">Semua umur</option></select></label>
         <div className="daftar">{calon.map(s=>baris(s,<button className="plus" aria-label={'Tambah '+s.nama} onClick={()=>daftar([s.id],true)}>+</button>))}</div></section></>}
     {pop&&<Modal judul={judulPengajian(pop.tingkat,pop.kelompok)} tutup={()=>setPop()}><form onSubmit={simpan}>
       <p className="msg" role="alert">{msg}</p>

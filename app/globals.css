@@ -181,3 +181,6 @@ dl div{flex-direction:column;gap:2px}dd{text-align:left;overflow-wrap:anywhere}d
 .folder .atas{display:flex;justify-content:space-between;align-items:center;gap:8px}.folder .atas b{margin:0}
 .lingkar{width:58px;height:58px}.folder .lingkar{color:var(--utama)}.lingkar circle+circle{transition:none}
 h2.kepala{margin:22px 0 10px;font-size:17px;color:var(--utama)}
+
+/* tombol selebar form tidak boleh melayang menimpa isi di bawahnya */
+form>.btn.lebar{float:none;margin-bottom:10px}

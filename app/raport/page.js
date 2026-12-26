@@ -7,7 +7,7 @@ import {tunggu} from '../loading-layar';
 import {kelasAktif} from '../profil-siswa';
 import {unduhRaport,dataRaport} from '../raport-pdf';
 
-const salah=e=>/raport_periode|catatan_materi|raport_catatan/.test(e.message)?'Jalankan dulu file 004 lalu 008_raport_periode.sql di Supabase':e.message;
+const salah=e=>/raport_ttd/.test(e.message)?'Jalankan dulu file 012_raport_ttd.sql di Supabase':/raport_periode|catatan_materi|raport_catatan/.test(e.message)?'Jalankan dulu file 004 lalu 008_raport_periode.sql di Supabase':e.message;
 // raport biasanya dibagikan sebulan setelah semester selesai, jadi Januari masih semester ganjil
 function awal(){
   const n=new Date(); n.setMonth(n.getMonth()-1,1);
@@ -29,7 +29,7 @@ function Isian({s,periode,pjp,wali,tutup}){
           akhlak:f.akhlak||null,catatan:f.catatan.trim()||null,catatan_materi},{onConflict:'student_id,tahun,semester'});
         if(error) throw error;
         setMsg('Tersimpan');
-        if(unduh) setOpsi({pjp:f.pjp.trim(),wali:f.wali.trim()});
+        if(unduh) setOpsi({pjp,wali});
       }catch(x){setMsg(salah(x))}
     });
   }
@@ -51,9 +51,7 @@ function Isian({s,periode,pjp,wali,tutup}){
       <h3>Akhlak dan catatan</h3>
       <label>Akhlak<select name="akhlak" defaultValue={d.akhlak||''}><option value="">Belum diisi</option>{['A','B','C','D'].map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Catatan<textarea name="catatan" rows="4" maxLength={500} defaultValue={d.catatan||''}/></label>
-      <h3>Nama penanda tangan</h3>
-      <label>PJP Kelompok<input name="pjp" defaultValue={pjp}/></label>
-      <label>Wali Kelas<input name="wali" defaultValue={wali}/></label>
+      <p><small>PJP Kelompok: {pjp||'belum diisi'}<br/>Wali Kelas: {wali||'belum diisi'}</small></p>
       <div className="kaki"><button className="btn garis" value="simpan">Simpan</button><button className="btn" value="unduh">Simpan dan unduh PDF</button></div>
     </form>}</div>
   </Modal>;
@@ -64,9 +62,18 @@ function Isi({me}){
   const [list,setList]=useState(),[groups,setGroups]=useState([]),[staf,setStaf]=useState({kepsek:[],tugas:[]});
   const [gid,setGid]=useState(admin?'':me.group_id),[kid,setKid]=useState(''),[cari,setCari]=useState(''),[pilih,setPilih]=useState(),[msg,setMsg]=useState('');
   const [periode,setPeriode]=useState(),[isian,setIsian]=useState(awal);
+  const [semuaKelas,setSemuaKelas]=useState([]),[ttd,setTtd]=useState({}),[draf,setDraf]=useState({}),[tg,setTg]=useState(admin?'':me.group_id);
   useEffect(()=>{db().from('raport_periode').select('tahun,semester').maybeSingle().then(r=>{
     if(r.error) setMsg(salah(r.error));
     const p=r.data||awal(); setIsian(p); setPeriode(p)})},[]);
+  useEffect(()=>{if(me.role==='guru') return;
+    db().from('classes').select('id,name,group_id').order('name').then(r=>setSemuaKelas(r.data||[]));
+    db().from('raport_ttd').select('id,nama').then(r=>{if(r.error) return setMsg(salah(r.error)); setTtd(Object.fromEntries(r.data.map(x=>[x.id,x.nama])))})},[]);
+  const kelompokTtd=tg||groups[0]?.id||'';
+  // nama tersimpan; bila belum pernah disimpan, pakai nama kepala sekolah atau guru kelas
+  const namaPjp=g=>ttd[g]??staf.kepsek.find(k=>k.group_id===g)?.full_name??'';
+  const namaWali=c=>ttd[c]??staf.tugas.find(t=>t.class_id===c)?.profiles?.full_name??'';
+  const kelasTtd=semuaKelas.filter(k=>k.group_id===kelompokTtd);
   async function simpanPeriode(e){
     e.preventDefault(); const tahun=isian.tahun.trim(), a=Number(tahun.slice(0,4));
     if(!/^\d{4}\/\d{4}$/.test(tahun)||Number(tahun.slice(5))!==a+1) return setMsg('Tulis tahun ajaran seperti 2026/2027');
@@ -74,7 +81,13 @@ function Isi({me}){
       const p={tahun,semester:isian.semester};
       const {error}=await db().from('raport_periode').upsert({id:1,...p});
       if(error) return setMsg(salah(error));
-      setPeriode(p); setMsg('Semester dan tahun ajaran disimpan, berlaku untuk semua siswa');
+      setPeriode(p);
+      const baris=[{id:kelompokTtd,nama:draf[kelompokTtd]??namaPjp(kelompokTtd)},...kelasTtd.map(k=>({id:k.id,nama:draf[k.id]??namaWali(k.id)}))]
+        .filter(x=>x.id).map(x=>({id:x.id,group_id:kelompokTtd,nama:x.nama.trim()}));
+      const t=await db().from('raport_ttd').upsert(baris);
+      if(t.error) return setMsg(salah(t.error));
+      setTtd(o=>({...o,...Object.fromEntries(baris.map(x=>[x.id,x.nama]))})); setDraf({});
+      setMsg('Disimpan. Semua raport otomatis mengikuti.');
     });
   }
   useEffect(()=>{if(me.role==='guru') return; (async()=>{
@@ -98,9 +111,13 @@ function Isi({me}){
   const tampil=masuk.filter(s=>(!kid||kelasAktif(s)?.class_id===kid)&&s.full_name.toLowerCase().includes(cari.toLowerCase()));
   return <><h1>Raport</h1><p className="msg" role="alert">{msg}</p>
     <form className="panel" onSubmit={simpanPeriode}><h2>Semester dan tahun ajaran</h2>
+      {admin&&<label>Kelompok<select value={kelompokTtd} onChange={e=>{setTg(e.target.value);setDraf({})}}>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
       <label>Tahun ajaran<input value={isian.tahun} onChange={e=>setIsian(p=>({...p,tahun:e.target.value}))} placeholder="2026/2027" required/></label>
       <label>Semester<select value={isian.semester} onChange={e=>setIsian(p=>({...p,semester:Number(e.target.value)}))}><option value={1}>1 (Ganjil)</option><option value={2}>2 (Genap)</option></select></label>
       {periode&&<p><small>Dipakai sekarang: TA {periode.tahun}, semester {periode.semester}.</small></p>}
+      <h3>Nama penanda tangan</h3>
+      <label>PJP Kelompok<input value={draf[kelompokTtd]??namaPjp(kelompokTtd)} onChange={e=>setDraf(o=>({...o,[kelompokTtd]:e.target.value}))}/></label>
+      {kelasTtd.map(k=><label key={k.id}>Wali Kelas {k.name}<input value={draf[k.id]??namaWali(k.id)} onChange={e=>setDraf(o=>({...o,[k.id]:e.target.value}))}/></label>)}
       <button className="btn">Simpan</button></form>
     <section className="panel saring">
       {admin&&<select aria-label="Kelompok" value={gid} onChange={e=>{setGid(e.target.value);setKid('')}}><option value="">Semua kelompok</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}
@@ -112,8 +129,8 @@ function Isi({me}){
         <div className="info"><b>{s.full_name}</b><small>{s.groups?.name} | {k?.classes?.name||'Belum masuk kelas'}</small></div>
         <button className="btn garis" disabled={!k||!periode} onClick={()=>setPilih(s)}>Buka raport</button></div>})}</div></section>}
     {pilih&&<Isian s={pilih} periode={periode} tutup={()=>setPilih()}
-      pjp={staf.kepsek.find(k=>k.group_id===pilih.group_id)?.full_name||''}
-      wali={staf.tugas.find(t=>t.class_id===kelasAktif(pilih)?.class_id)?.profiles?.full_name||''}/>}
+      pjp={namaPjp(pilih.group_id)}
+      wali={namaWali(kelasAktif(pilih)?.class_id)}/>}
   </>;
 }
 export default function P(){return <Shell aktif="/raport">{me=><Isi me={me}/>}</Shell>}

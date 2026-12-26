@@ -199,3 +199,20 @@ form>.btn.lebar{float:none;margin-bottom:10px}
 .ringkas{display:flex;justify-content:space-around;gap:8px;text-align:center}.ringkas>div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px}
 .lingkar.besar{width:88px;height:88px}
 .satu{margin-bottom:6px}.satu>div:first-child{display:flex;justify-content:space-between;gap:12px}
+
+/* menu bawah HP: 5 tombol, tombol kegiatan di tengah menonjol */
+.bawah{display:none}
+.lainnya{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lainnya a,.lainnya button{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px;border:1px solid var(--garis);border-radius:12px;background:none;color:var(--teks);font:inherit;font-size:12px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+.lainnya a.on{background:var(--lembut);border-color:var(--utama);color:var(--utama)}.lainnya .angka{position:absolute;top:6px;right:8px;margin:0}
+@media(max-width:700px){
+.side{display:none}
+.bawah{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;z-index:5;left:0;right:0;bottom:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(100deg,#046a30,#128a34 70%,#4f9a22);box-shadow:0 -4px 16px #0002}
+.bawah a,.bawah button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-width:0;padding:7px 2px;border:0;border-radius:12px;background:none;color:#fff;font:inherit;font-size:11px;font-weight:500;text-decoration:none;cursor:pointer}
+.bawah a.on,.bawah button.on{background:#ffd60a;color:#06391c;font-weight:700}
+.bawah .angka{position:absolute;top:3px;right:12%;margin:0;box-shadow:0 0 0 2px #128a34}
+.bawah .tengah,.bawah .tengah.on{background:none;color:#fff;padding-top:0}
+.bawah .tengah i{display:grid;place-items:center;width:64px;height:64px;margin-top:-34px;border-radius:50%;background:#ffd60a;color:#06391c;border:5px solid var(--dasar);box-shadow:0 6px 16px #0004;transition:transform .2s var(--gerak)}
+.bawah .tengah:active i{transform:scale(.92)}.bawah .tengah.on i{background:#fff}.bawah .tengah.on span{color:#ffd60a;font-weight:700}
+.main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+}

@@ -1,15 +1,15 @@
 'use client';
 import {tunggu} from './loading-layar';
 import {tanya} from './konfirmasi';
-import {useCallback,useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {db} from './client';
 import Ikon from './ikon';
+import Modal from './modal';
 import {t as terjemah} from './bahasa';
-let geser=0; // posisi geser menu bawah di HP
 let simpan; // profil disimpan agar pindah menu langsung tampil
 export default function Shell({aktif,children}){
-  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState('');
+  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState(''),[lain,setLain]=useState(false);
   useEffect(()=>{if(!me) return; document.documentElement.dataset.tema=me.tema;
     // angka kuning di menu: pendaftar menunggu persetujuan dan bantuan yang belum dijawab
     const hitung=async()=>{
@@ -33,12 +33,6 @@ export default function Shell({aktif,children}){
     const {data,error}=await c.from('profiles').select('id,full_name,username,phone,photo_path,role,group_id,bahasa,tema,sudah_atur').eq('id',session.user.id).single();
     if(error) return setMsg('Gagal memuat profil: '+error.message);
     setMe(simpan=data)})()},[]);
-  const menuRef=useCallback(n=>{
-    if(!n) return; n.scrollLeft=geser;
-    const on=n.querySelector('a.on'); if(!on) return;
-    if(on.offsetLeft<n.scrollLeft) n.scrollLeft=on.offsetLeft;
-    else if(on.offsetLeft+on.offsetWidth>n.scrollLeft+n.clientWidth) n.scrollLeft=on.offsetLeft+on.offsetWidth-n.clientWidth;
-  },[]);
   if(!me) return <div className="awal">{msg==='Memuat…'&&<span className="putar"/>}<p>{msg}</p></div>;
   const menu=[['/dashboard','home','Beranda'],['/kelas','folder','Kelas'],['/siswa','siswa','Siswa']];
   if(me.role!=='guru') menu.push(['/kelola','cek','Setujui']);
@@ -54,9 +48,26 @@ export default function Shell({aktif,children}){
   if(me.role==='admin') menu.push(['/setelan','setelan','Setelan']);
   menu.push(['/bantuan','bantuan','Bantuan']);
   menu.push(['/profil','profil','Profil']);
-  return <div className="shell"><nav className="side" ref={menuRef} onScroll={e=>{geser=e.currentTarget.scrollLeft}}>
+  const keluar=async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})});
+  const tautan=([h,i,t],teks=terjemah(me.bahasa,t))=><Link key={h} href={h} className={aktif===h?'on':''} onClick={()=>setLain(false)}><Ikon n={i}/><span>{teks}</span>{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>;
+  // menu HP: 5 tombol. Kepala Sekolah tidak mengisi kegiatan, guru tidak punya menu Materi
+  const cari=h=>menu.find(m=>m[0]===h);
+  const tengah=cari('/kegiatan')||cari('/rekap'), empat=cari('/materi')||cari('/siswa');
+  const utama=[cari('/dashboard'),cari('/kelas'),tengah,empat];
+  const sisa=menu.filter(m=>!utama.includes(m)), angkaSisa=sisa.reduce((n,m)=>n+(notif[m[0]]||0),0);
+  return <div className="shell"><nav className="side">
     <div className="brand"><img src="/logo.png" alt="" width="30" height="30"/>KBM</div>
-    {menu.map(([h,i,t])=><Link key={h} href={h} className={aktif===h?'on':''}><Ikon n={i}/>{terjemah(me.bahasa,t)}{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>)}
-    <button onClick={async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})})}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
-  </nav><main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main>{salam&&<div className="salam" role="status">{salam}</div>}</div>
+    {menu.map(m=>tautan(m))}
+    <button onClick={keluar}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
+  </nav>
+  <nav className="bawah" aria-label="Menu utama">
+    {tautan(utama[0])}{tautan(utama[1])}
+    <Link href={tengah[0]} className={'tengah'+(aktif===tengah[0]?' on':'')}><i><Ikon n={tengah[1]} s={30}/></i><span>{tengah[0]==='/kegiatan'?'Kegiatan':terjemah(me.bahasa,tengah[2])}</span></Link>
+    {tautan(empat)}
+    <button type="button" className={sisa.some(m=>m[0]===aktif)?'on':''} aria-haspopup="dialog" onClick={()=>setLain(true)}><Ikon n="lainnya"/><span>Lainnya</span>{angkaSisa>0&&<em className="angka">{angkaSisa}</em>}</button>
+  </nav>
+  <main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main>
+  {lain&&<Modal judul="Menu lainnya" tutup={()=>setLain(false)}><div className="lainnya">{sisa.map(m=>tautan(m))}
+    <button type="button" onClick={()=>{setLain(false);keluar()}}><Ikon n="keluar"/><span>{terjemah(me.bahasa,'Keluar')}</span></button></div></Modal>}
+  {salam&&<div className="salam" role="status">{salam}</div>}</div>
 }

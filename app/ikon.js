@@ -19,5 +19,6 @@ const P={
   bantuan:'M4 5h16v11H9l-5 4zM9.5 9a2.5 2.5 0 015 0c0 1.500-2.500 1.500-2.500 2.500M12 13.500h.01',
   raport:'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   setelan:'M4 7h10M18 7h2M14 5v4h4V5zM4 17h2M10 17h10M6 15v4h4v-4z',
+  lainnya:'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
   cari:'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'};
 export default function Ikon({n,s=22}){return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[n]}/></svg>}

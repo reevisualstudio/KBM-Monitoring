@@ -45,8 +45,8 @@ function Isian({s,periode,pjp,wali,tutup}){
       <button type="button" className="btn lebar" onClick={()=>unduh('keduanya')}>Unduh keduanya (1 PDF, 2 halaman)</button>
       <button type="button" className="btn garis lebar" onClick={()=>{setOpsi();setMsg('')}}>Kembali</button></div>}
     <div hidden={!!opsi}>{!d?(!msg&&<div className="tunggu"><span className="putar"/></div>):<form onSubmit={simpan}>
-      <h3>Catatan per materi</h3>
-      {!d.materi.length&&<p>Belum ada materi untuk kelas ini.</p>}
+      <h3>Nilai ujian dan catatan per materi</h3>
+      {!d.materi.length&&<p>Belum ada hasil ujian pada semester ini. Nilai materi diambil dari menu Ujian.</p>}
       {d.materi.map(m=><label key={m.id}>{m.judul} (nilai: {m.skala??'belum dinilai'})<input name={'m_'+m.id} maxLength={80} defaultValue={m.ket} placeholder="Catatan, boleh dikosongkan"/></label>)}
       <h3>Akhlak dan catatan</h3>
       <label>Akhlak<select name="akhlak" defaultValue={d.akhlak||''}><option value="">Belum diisi</option>{['A','B','C','D'].map(x=><option key={x}>{x}</option>)}</select></label>

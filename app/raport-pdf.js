@@ -13,22 +13,26 @@ export function rentang(tahun,semester){
 
 export async function dataRaport(s,kelas,tahun,semester){
   const c=db(), [dari,sampai]=rentang(tahun,semester);
-  const [m,p,n]=await Promise.all([
-    c.from('materials').select('id,title,target_date,material_classes!inner(class_id)').eq('material_classes.class_id',kelas.class_id).order('target_date').order('title'),
-    c.from('presensi').select('status,nilai,kegiatan!inner(tanggal,material_id)').eq('student_id',s.id).gte('kegiatan.tanggal',dari).lte('kegiatan.tanggal',sampai),
-    c.from('raport_catatan').select('akhlak,catatan,catatan_materi').eq('student_id',s.id).eq('tahun',tahun).eq('semester',semester).maybeSingle()]);
-  const e=m.error||p.error||n.error; if(e) throw e;
-  const nilai={};
-  for(const x of [...p.data].sort((a,b)=>a.kegiatan.tanggal.localeCompare(b.kegiatan.tanggal)))
-    if(x.nilai!=null&&x.kegiatan.material_id) nilai[x.kegiatan.material_id]=x.nilai; // nilai terbaru dipakai
-  const materi=m.data
-    .filter(x=>x.id in nilai||!x.target_date||(x.target_date>=dari&&x.target_date<=sampai))
-    .map(x=>({id:x.id,target:x.target_date,judul:x.title,ket:n.data?.catatan_materi?.[x.id]||'',skala:x.id in nilai?Math.round(nilai[x.id]/25):null}));
-  const dinilai=materi.filter(x=>x.skala!=null);
+  const cek=r=>{if(r.error) throw r.error; return r.data};
+  // kehadiran dari kegiatan harian; nilai materi dari ujian penguji
+  const [hadir,ikut,n]=await Promise.all([
+    c.from('presensi').select('status,kegiatan!inner(tanggal)').eq('student_id',s.id).gte('kegiatan.tanggal',dari).lte('kegiatan.tanggal',sampai).then(cek),
+    c.from('ujian_peserta').select('ujian!inner(id,paket_id,waktu)').eq('student_id',s.id)
+      .gte('ujian.waktu',new Date(dari+'T00:00').toISOString()).lte('ujian.waktu',new Date(sampai+'T23:59:59').toISOString()).then(cek),
+    c.from('raport_catatan').select('akhlak,catatan,catatan_materi').eq('student_id',s.id).eq('tahun',tahun).eq('semester',semester).maybeSingle().then(cek)]);
+  const semuaNilai=ikut.length?cek(await c.from('ujian_nilai').select('ujian_id,butir_id,nilai').eq('student_id',s.id).in('ujian_id',ikut.map(x=>x.ujian.id))):[];
+  // per paket dipakai ujian terbaru yang sudah ada nilainya
+  const paket={};
+  for(const x of ikut.map(x=>x.ujian).sort((a,b)=>a.waktu.localeCompare(b.waktu)))
+    if(semuaNilai.some(v=>v.ujian_id===x.id)) paket[x.paket_id]=x;
+  const ids=Object.keys(paket).map(Number);
+  const butir=ids.length?cek(await c.from('ujian_butir').select('id,paket_id,urutan,nama').in('paket_id',ids).order('paket_id').order('urutan')):[];
+  const materi=butir.map(b=>{const u=paket[b.paket_id], v=semuaNilai.find(v=>v.ujian_id===u.id&&v.butir_id===b.id);
+    return {id:b.id,judul:b.nama,target:u.waktu,ket:n?.catatan_materi?.[b.id]||'',skala:v?v.nilai:null}});
   return {materi,
-    rata:dinilai.length?Math.round(dinilai.reduce((a,x)=>a+x.skala,0)/(dinilai.length*4)*100)+'%':'-',
-    hadir:p.data.length?Math.round(p.data.filter(x=>x.status==='H').length/p.data.length*100)+'%':'-',
-    akhlak:n.data?.akhlak||'', catatan:n.data?.catatan||''};
+    rata:materi.length?Math.round(materi.reduce((a,x)=>a+(x.skala??0),0)/(materi.length*4)*100)+'%':'-',
+    hadir:hadir.length?Math.round(hadir.filter(x=>x.status==='H').length/hadir.length*100)+'%':'-',
+    akhlak:n?.akhlak||'', catatan:n?.catatan||''};
 }
 
 // bingkai batik kawung, digambar sebagai vektor agar tetap tajam saat dicetak
@@ -65,7 +69,7 @@ async function gambarRaport(doc,s,kelas,d,{tahun,semester,pjp,wali}){
     columnStyles:{0:{cellWidth:11,halign:'center'},2:{cellWidth:18,halign:'center'},3:{cellWidth:52,halign:'center'}},
     head:[['NO','MATERI PELAJARAN','NILAI','KETERANGAN']],
     body:d.materi.length?d.materi.map((x,i)=>[i+1,x.judul,x.skala??'-',(x.skala==null?'BELUM DINILAI':SKALA[x.skala])+(x.ket?'\n'+x.ket:'')])
-      :[['-','Belum ada materi untuk kelas ini','-','-']],
+      :[['-','Belum ada hasil ujian pada semester ini','-','-']],
     foot:[[{content:'RATA - RATA',colSpan:2},d.rata,'']],showFoot:'lastPage',
     footStyles:{fillColor:255,textColor:0,fontStyle:'bold',halign:'center'}});
   let y=doc.lastAutoTable.finalY+5;
@@ -93,7 +97,7 @@ export async function unduhRaport(s,kelas,{tahun,semester,pjp,wali,jenis='raport
   if(jenis!=='raport'){
     if(jenis==='keduanya') doc.addPage();
     const periode='TA '+tahun+', semester '+semester;
-    await gambarPencapaian(doc,{nama:s.full_name,kelompok:s.groups?.name,kelas:kelas.nama,periode,
+    await gambarPencapaian(doc,{labelTanggal:'Tgl Ujian',nama:s.full_name,kelompok:s.groups?.name,kelas:kelas.nama,periode,
       materi:d.materi.map((x,i)=>({no:i+1,judul:x.judul,target:x.target,n:x.skala==null?null:x.skala*25}))});
   }
   const depan={raport:'Raport ',grafik:'Grafik pencapaian ',keduanya:'Raport dan grafik '}[jenis];

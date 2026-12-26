@@ -25,7 +25,7 @@ export async function unduhPencapaian(s,kelas,dari,sampai){
 }
 
 // menggambar lembar pencapaian pada halaman doc yang sedang aktif (dipakai juga oleh raport)
-export async function gambarPencapaian(doc,{nama,kelompok,kelas,periode,materi}){
+export async function gambarPencapaian(doc,{nama,kelompok,kelas,periode,materi,labelTanggal='Target'}){
   const tercapai=materi.filter(x=>x.n!=null&&x.n>=KKM).length;
   const persen=materi.length?Math.round(tercapai/materi.length*100):0;
   const rata=materi.length?Math.round(materi.reduce((a,x)=>a+(x.n||0),0)/materi.length):0;
@@ -38,7 +38,7 @@ export async function gambarPencapaian(doc,{nama,kelompok,kelas,periode,materi})
   doc.text('Periode : '+periode,14,52);
   autoTable(doc,{startY:57,margin:{left:14,right:14},theme:'grid',styles:{fontSize:9},headStyles:{fillColor:HIJAU},
     columnStyles:{0:{cellWidth:10},2:{cellWidth:24},3:{cellWidth:16,halign:'center'},4:{cellWidth:24,halign:'center'},5:{cellWidth:28}},
-    head:[['No','Materi','Target','Nilai','Pencapaian','Keterangan']],
+    head:[['No','Materi',labelTanggal,'Nilai','Pencapaian','Keterangan']],
     body:materi.map(x=>[x.no,x.judul,tgl(x.target),x.n??'-',(x.n||0)+'%',x.n==null?'Belum dinilai':x.n>=KKM?'Tercapai':'Belum tercapai'])});
 
   let y=doc.lastAutoTable.finalY+10;

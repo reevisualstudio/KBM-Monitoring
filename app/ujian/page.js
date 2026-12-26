@@ -132,7 +132,7 @@ function Isi({me}){
           <small>{tglUjian(u.waktu)}{u.lokasi&&' | '+u.lokasi}{u.durasi&&' | '+u.durasi+' menit'}</small>
           <small>Penguji: {u.penguji} | Sudah diuji {u.sudah} dari {u.total}</small></div>
           <button className="btn garis" onClick={()=>buka(u)}>{me.role==='kepsek'?'Lihat':'Nilai'}</button>
-          <button className="btn garis" onClick={()=>unduh(u)}>Unduh PDF</button>
+          <button className="btn garis" onClick={()=>unduh(u)}>Unduh rekap kelas</button>
           {admin&&<button className="btn garis bahaya" onClick={()=>hapus(u)}>Hapus</button>}</div>)}</div></section></>}
     {admin&&tab==='akun'&&<>
       <form className="panel" onSubmit={buatAkun}><h2>Buat akun Penguji</h2>
@@ -142,6 +142,7 @@ function Isi({me}){
         <button className="btn garis bahaya" onClick={()=>hapusAkun(a)}>Hapus</button></div>)}</div></section></>}
     {d&&<Modal judul={d.u.paket+' | '+d.u.kelas} tutup={()=>{setD();setMurid()}}>
       <p><small>{d.u.kelompok} | Sudah diuji {d.murid.filter(sudah).length} dari {d.murid.length}</small></p>
+      <button type="button" className="btn lebar" style={{marginBottom:10}} onClick={()=>unduh(d.u)}>Unduh rekap kelas</button>
       <input placeholder="Cari nama…" aria-label="Cari nama" value={cari} onChange={e=>setCari(e.target.value)}/>
       {tampil.map(m=><div className="baris" key={m.student_id}><div className="info"><b>{m.nama}</b>
         <small>{d.nilai[m.student_id]?persenUjian(d.nilai[m.student_id],d.butir)+'%'+(sudah(m)?'':' (belum lengkap)'):'Belum diuji'}{m.klasifikasi&&' | '+m.klasifikasi}</small></div>

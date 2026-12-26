@@ -5,7 +5,9 @@ import Shell from '../shell';
 import Modal from '../modal';
 import {tunggu} from '../loading-layar';
 import {kelasAktif} from '../profil-siswa';
-import {unduhRaport,dataRaport} from '../raport-pdf';
+import {unduhRaport,dataRaport,rentang} from '../raport-pdf';
+import {unduhHasilAnak} from '../ujian-pdf';
+import {beritahu} from '../konfirmasi';
 
 const salah=e=>/raport_ttd/.test(e.message)?'Jalankan dulu file 012_raport_ttd.sql di Supabase':/raport_periode|catatan_materi|raport_catatan/.test(e.message)?'Jalankan dulu file 004 lalu 008_raport_periode.sql di Supabase':e.message;
 // raport biasanya dibagikan sebulan setelah semester selesai, jadi Januari masih semester ganjil
@@ -74,6 +76,9 @@ function Isi({me}){
   const namaPjp=g=>ttd[g]??staf.kepsek.find(k=>k.group_id===g)?.full_name??'';
   const namaWali=c=>ttd[c]??staf.tugas.find(t=>t.class_id===c)?.profiles?.full_name??'';
   const kelasTtd=semuaKelas.filter(k=>k.group_id===kelompokTtd);
+  const hasilUjian=s=>tunggu('Membuat PDF…',async()=>{
+    try{await unduhHasilAnak(s,periode.tahun,periode.semester,...rentang(periode.tahun,periode.semester))}catch(e){beritahu(salah(e))}
+  });
   async function simpanPeriode(e){
     e.preventDefault(); const tahun=isian.tahun.trim(), a=Number(tahun.slice(0,4));
     if(!/^\d{4}\/\d{4}$/.test(tahun)||Number(tahun.slice(5))!==a+1) return setMsg('Tulis tahun ajaran seperti 2026/2027');
@@ -127,7 +132,8 @@ function Isi({me}){
       {!tampil.length&&<p>Tidak ada data.</p>}
       <div className="daftar">{tampil.map(s=>{const k=kelasAktif(s);return <div className="baris" key={s.id}>
         <div className="info"><b>{s.full_name}</b><small>{s.groups?.name} | {k?.classes?.name||'Belum masuk kelas'}</small></div>
-        <button className="btn garis" disabled={!k||!periode} onClick={()=>setPilih(s)}>Buka raport</button></div>})}</div></section>}
+        <button className="btn garis" disabled={!k||!periode} onClick={()=>setPilih(s)}>Buka raport</button>
+        <button className="btn garis" disabled={!periode} onClick={()=>hasilUjian(s)}>Hasil ujian</button></div>})}</div></section>}
     {pilih&&<Isian s={pilih} periode={periode} tutup={()=>setPilih()}
       pjp={namaPjp(pilih.group_id)}
       wali={namaWali(kelasAktif(pilih)?.class_id)}/>}

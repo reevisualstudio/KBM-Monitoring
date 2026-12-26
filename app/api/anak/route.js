@@ -24,7 +24,7 @@ export async function GET(req){
   const {tahun,semester}=p.data||{tahun:y+'/'+(y+1),semester:n.getMonth()>=6?1:2};
   const a=Number(tahun.slice(0,4)), [dari,sampai]=semester===1?[a+'-07-01',a+'-12-31']:[(a+1)+'-01-01',(a+1)+'-06-30'];
   const [ngaji,mudai,ikut]=await Promise.all([
-    db.from('presensi').select('status,kegiatan!inner(tanggal)').eq('student_id',id).gte('kegiatan.tanggal',dari).lte('kegiatan.tanggal',sampai),
+    db.from('presensi').select('status,nilai,kegiatan!inner(tanggal,material_id)').eq('student_id',id).gte('kegiatan.tanggal',dari).lte('kegiatan.tanggal',sampai),
     db.from('pengajian_hadir').select('status,pengajian!inner(tingkat,tanggal)').eq('student_id',id).gte('pengajian.tanggal',dari).lte('pengajian.tanggal',sampai),
     db.from('ujian_peserta').select('ujian!inner(id,paket_id,waktu)').eq('student_id',id).gte('ujian.waktu',dari+'T00:00:00+07:00').lte('ujian.waktu',sampai+'T23:59:59+07:00')]);
   if(ngaji.error) return gagal(ngaji.error);
@@ -33,6 +33,17 @@ export async function GET(req){
   const catat=(tanggal,jenis,status)=>{const v=(bulan[tanggal.slice(0,7)]??={})[jenis]??=[0,0]; if(status==='H') v[0]++; v[1]++};
   for(const x of ngaji.data) catat(x.kegiatan.tanggal,'ngaji',x.status);
   for(const x of mudai.data||[]) catat(x.pengajian.tanggal,x.pengajian.tingkat,x.status);
+  // pencapaian materi per bulan dari nilai harian guru (nilai terbaru dalam bulan itu)
+  const perBulan={};
+  for(const x of [...ngaji.data].sort((a,b)=>a.kegiatan.tanggal.localeCompare(b.kegiatan.tanggal)))
+    if(x.nilai!=null&&x.kegiatan.material_id) (perBulan[x.kegiatan.tanggal.slice(0,7)]??={})[x.kegiatan.material_id]=x.nilai;
+  let bulanan=[];
+  const idMateri=[...new Set(Object.values(perBulan).flatMap(o=>Object.keys(o)))];
+  if(idMateri.length){
+    const t=await db.from('materials').select('id,title').in('id',idMateri);
+    if(t.error) return gagal(t.error);
+    bulanan=Object.keys(perBulan).sort().map(b=>({bulan:b,materi:Object.entries(perBulan[b]).map(([i,n])=>({judul:t.data.find(m=>m.id===i)?.title||'-',nilai:n}))}));
+  }
   // materi dari hasil ujian terbaru tiap paket
   let materi=[];
   if(ikut.data?.length){
@@ -48,5 +59,5 @@ export async function GET(req){
     }
   }
   return jawab({nama:s.data.full_name,kelompok:s.data.groups?.name||'-',kelas:k.data?.classes?.name||'-',umur:umur(s.data.birth_date),tahun,semester,
-    bulan:Object.keys(bulan).sort().map(b=>({bulan:b,...bulan[b]})),materi});
+    bulan:Object.keys(bulan).sort().map(b=>({bulan:b,...bulan[b]})),bulanan,materi});
 }

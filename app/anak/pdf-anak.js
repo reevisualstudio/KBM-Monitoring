@@ -1,7 +1,7 @@
 // PDF perkembangan anak untuk orang tua
 import autoTable from 'jspdf-autotable';
 import {pdfBaru} from '../pdf';
-import {JENIS,persen,namaBulan,total,tercapai} from './data';
+import {jenisTampil,persen,namaBulan,total,tercapai} from './data';
 
 const HIJAU=[21,94,61], ABU=[232,236,234];
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -19,6 +19,7 @@ export async function unduhAnak(d){
   autoTable(doc,{...gaya,startY:39,columnStyles:{0:{fontStyle:'bold',cellWidth:35}},
     body:[['Nama',d.nama],['Kelompok',d.kelompok],['Kelas',d.kelas],['Umur',d.umur==null?'-':d.umur+' tahun']]});
   let y=doc.lastAutoTable.finalY+9;
+  const jenis=jenisTampil(d);
   const ruang=t=>{if(y+t>283){doc.addPage(); y=18}};
   const judul=t=>{ruang(24); doc.setTextColor(...HIJAU); tulis(t,14,y,12,true); doc.setTextColor(20,30,25); y+=4};
   const batang=(label,p,warna)=>{
@@ -32,14 +33,14 @@ export async function unduhAnak(d){
     if(!d.bulan.length){tulis('Belum ada data kehadiran.',14,y+4,9); y+=10}
     else{
       const sel=v=>v?v[0]+'/'+v[1]+' ('+persen(v)+'%)':'-';
-      autoTable(doc,{...gaya,startY:y,head:[['Bulan',...JENIS.map(j=>j[1])]],
-        body:d.bulan.map(b=>[namaBulan(b.bulan),...JENIS.map(j=>sel(b[j[0]]))]),
-        foot:[['Total',...JENIS.map(j=>{const t=total(d,j[0]);return sel(t[1]?t:null)})]],footStyles:{fillColor:[237,245,241],textColor:[20,30,25]}});
+      autoTable(doc,{...gaya,startY:y,head:[['Bulan',...jenis.map(j=>j[1])]],
+        body:d.bulan.map(b=>[namaBulan(b.bulan),...jenis.map(j=>sel(b[j[0]]))]),
+        foot:[['Total',...jenis.map(j=>{const t=total(d,j[0]);return sel(t[1]?t:null)})]],footStyles:{fillColor:[237,245,241],textColor:[20,30,25]}});
       y=doc.lastAutoTable.finalY+8;
       judul('Grafik kehadiran');
       for(const b of d.bulan){
-        ruang(8+JENIS.filter(j=>b[j[0]]).length*7); tulis(namaBulan(b.bulan),14,y+4,9.5,true); y+=6;
-        for(const [k,label,warna] of JENIS) if(b[k]) batang(label,persen(b[k]),rgb(warna));
+        ruang(8+jenis.filter(j=>b[j[0]]).length*7); tulis(namaBulan(b.bulan),14,y+4,9.5,true); y+=6;
+        for(const [k,label,warna] of jenis) if(b[k]) batang(label,persen(b[k]),rgb(warna));
         y+=2;
       }
     }
@@ -47,7 +48,15 @@ export async function unduhAnak(d){
   doc.addPage(); y=18;
   doc.setTextColor(20,30,25); tulis(d.nama+' | '+d.kelas+' | Kelompok '+d.kelompok,14,y,10,true); y+=9;
   {
-    judul('Pencapaian materi (hasil ujian)');
+    judul('Pencapaian materi per bulan');
+    if(!d.bulanan.length){tulis('Belum ada penilaian materi dari guru.',14,y+4,9); y+=10}
+    for(const b of d.bulanan){
+      ruang(14); tulis(namaBulan(b.bulan),14,y+4,9.5,true); y+=6;
+      for(const m of b.materi) batang(m.judul,m.nilai,m.nilai>=70?HIJAU:[217,154,30]);
+      y+=2;
+    }
+    y+=6; ruang(50);
+    judul('Hasil evaluasi semester (ujian)');
     if(!d.materi.length) tulis('Belum ada hasil ujian pada semester ini.',14,y+4,9);
     else{
       autoTable(doc,{...gaya,startY:y,columnStyles:{0:{cellWidth:10,halign:'center'},2:{cellWidth:22,halign:'center'},3:{cellWidth:34}},

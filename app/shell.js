@@ -14,7 +14,7 @@ export default function Shell({aktif,children}){
     // angka kuning di menu: pendaftar menunggu persetujuan dan bantuan yang belum dijawab
     const hitung=async()=>{
       const baru={};
-      if(me.role!=='guru'){
+      if(me.role==='admin'||me.role==='kepsek'){
         let q=db().from('profiles').select('id').eq('status','pending');
         q=me.role==='kepsek'?q.eq('role','guru').eq('group_id',me.group_id):q.in('role',['guru','kepsek']);
         baru['/kelola']=(await q).data?.length||0;
@@ -48,6 +48,11 @@ export default function Shell({aktif,children}){
   if(me.role==='admin') menu.push(['/setelan','setelan','Setelan']);
   menu.push(['/bantuan','bantuan','Bantuan']);
   menu.push(['/profil','profil','Profil']);
+  if(me.role==='admin'||me.role==='kepsek') menu.splice(menu.findIndex(m=>m[0]==='/raport')+1,0,['/ujian','ujian','Ujian']);
+  // akun penguji hanya punya Ujian, Bantuan, dan Profil
+  const penguji=me.role==='penguji';
+  if(penguji){menu.splice(0,menu.length,['/ujian','ujian','Ujian'],['/bantuan','bantuan','Bantuan'],['/profil','profil','Profil']);
+    if(!menu.some(m=>m[0]===aktif)){location.replace('/ujian'); return <div className="awal"><span className="putar"/></div>}}
   const keluar=async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})});
   const tautan=([h,i,t],teks=terjemah(me.bahasa,t))=><Link key={h} href={h} className={aktif===h?'on':''} onClick={()=>setLain(false)}><Ikon n={i}/><span>{teks}</span>{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>;
   // menu HP: 5 tombol. Kepala Sekolah tidak mengisi kegiatan, guru tidak punya menu Materi
@@ -60,12 +65,13 @@ export default function Shell({aktif,children}){
     {menu.map(m=>tautan(m))}
     <button onClick={keluar}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
   </nav>
-  <nav className="bawah" aria-label="Menu utama">
+  {penguji?<nav className="bawah tiga" aria-label="Menu utama">{menu.map(m=>tautan(m))}<button type="button" onClick={keluar}><Ikon n="keluar"/><span>Keluar</span></button></nav>
+  :<nav className="bawah" aria-label="Menu utama">
     {tautan(utama[0])}{tautan(utama[1])}
     <Link href={tengah[0]} className={'tengah'+(aktif===tengah[0]?' on':'')}><i><Ikon n={tengah[1]} s={30}/></i><span>{tengah[0]==='/kegiatan'?'Kegiatan':terjemah(me.bahasa,tengah[2])}</span></Link>
     {tautan(empat)}
     <button type="button" className={sisa.some(m=>m[0]===aktif)?'on':''} aria-haspopup="dialog" onClick={()=>setLain(true)}><Ikon n="lainnya"/><span>Lainnya</span>{angkaSisa>0&&<em className="angka">{angkaSisa}</em>}</button>
-  </nav>
+  </nav>}
   <main className="main"><div className="logo-atas"><img src="/logo.png" alt="" width="28" height="28"/>KBM Monitoring</div><div className="isi">{children(me)}</div></main>
   {lain&&<Modal judul="Menu lainnya" tutup={()=>setLain(false)}><div className="lainnya">{sisa.map(m=>tautan(m))}
     <button type="button" onClick={()=>{setLain(false);keluar()}}><Ikon n="keluar"/><span>{terjemah(me.bahasa,'Keluar')}</span></button></div></Modal>}

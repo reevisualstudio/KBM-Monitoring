@@ -216,3 +216,5 @@ form>.btn.lebar{float:none;margin-bottom:10px}
 .bawah .tengah:active i{transform:scale(.92)}.bawah .tengah.on i{background:#fff}.bawah .tengah.on span{color:#ffd60a;font-weight:700}
 .main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 }
+
+@media(max-width:700px){.bawah.tiga{grid-template-columns:repeat(4,minmax(0,1fr))}}

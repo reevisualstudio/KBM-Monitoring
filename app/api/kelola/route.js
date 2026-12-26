@@ -49,7 +49,7 @@ export async function POST(req){
     return Response.json({ok:true});
   }
   if(b.aksi==='hapus'){
-    let q=db.from('profiles').select('id').eq('id',b.id).in('role',me.role==='admin'?['guru','kepsek']:['guru']);
+    let q=db.from('profiles').select('id').eq('id',b.id).in('role',me.role==='admin'?['guru','kepsek','penguji']:['guru']);
     if(me.role==='kepsek') q=q.eq('group_id',me.group_id);
     const {data:t}=await q.maybeSingle();
     if(!t) return gagal('Akun tidak ditemukan atau Anda tidak berwenang',404);
@@ -69,10 +69,11 @@ export async function POST(req){
   }
   if(me.role!=='admin') return gagal('Hanya Admin',403);
   const u=(b.username||'').trim().toLowerCase();
-  if(!b.nama||!b.group||!/^[a-z0-9._]{3,30}$/.test(u)||!(b.password?.length>=8)) return gagal('Data belum lengkap atau tidak valid');
+  const penguji=b.peran==='penguji';
+  if(!b.nama||(!penguji&&!b.group)||!/^[a-z0-9._]{3,30}$/.test(u)||!(b.password?.length>=8)) return gagal('Data belum lengkap atau tidak valid');
   const {data,error}=await db.auth.admin.createUser({email:`${u}@kbm.example.com`,password:b.password,email_confirm:true});
   if(error) return gagal(error.message);
-  const p=await db.from('profiles').insert({id:data.user.id,username:u,full_name:b.nama,group_id:b.group,role:'kepsek',status:'approved'});
+  const p=await db.from('profiles').insert({id:data.user.id,username:u,full_name:b.nama,group_id:penguji?null:b.group,role:penguji?'penguji':'kepsek',status:'approved'});
   if(p.error){await db.auth.admin.deleteUser(data.user.id);return gagal(p.error.message)}
   return Response.json({ok:true});
 }

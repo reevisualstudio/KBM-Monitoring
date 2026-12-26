@@ -9,7 +9,8 @@ import Modal from './modal';
 import {t as terjemah} from './bahasa';
 let simpan; // profil disimpan agar pindah menu langsung tampil
 export default function Shell({aktif,children}){
-  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState(''),[lain,setLain]=useState(false);
+  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState(''),[lain,setLain]=useState(false),[foto,setFoto]=useState();
+  useEffect(()=>{if(me?.photo_path) db().storage.from('foto').createSignedUrl(me.photo_path,3600).then(r=>setFoto(r.data?.signedUrl))},[me]);
   useEffect(()=>{if(!me) return; document.documentElement.dataset.tema=me.tema;
     // angka kuning di menu: pendaftar menunggu persetujuan dan bantuan yang belum dijawab
     const hitung=async()=>{
@@ -36,7 +37,7 @@ export default function Shell({aktif,children}){
   if(!me) return <div className="awal">{msg==='Memuat…'&&<span className="putar"/>}<p>{msg}</p></div>;
   const menu=[['/dashboard','home','Beranda'],['/kelas','folder','Kelas'],['/siswa','siswa','Siswa']];
   if(me.role!=='guru') menu.push(['/kelola','cek','Setujui']);
-  if(me.role!=='guru') menu.push(['/guru','guru','Guru']);
+  if(me.role!=='guru') menu.push(['/guru','guru',me.role==='admin'?'Akun':'Guru']);
   if(me.role!=='guru') menu.push(['/materi','buku','Materi']);
   if(me.role==='admin') menu.push(['/kelompok','peta','Kelompok']);
   if(me.role!=='kepsek') menu.push(['/kegiatan','tambah','Kegiatan']);
@@ -62,8 +63,10 @@ export default function Shell({aktif,children}){
   const sisa=menu.filter(m=>!utama.includes(m)), angkaSisa=sisa.reduce((n,m)=>n+(notif[m[0]]||0),0);
   return <div className="shell"><nav className="side">
     <div className="brand"><img src="/logo.png" alt="" width="30" height="30"/>KBM</div>
-    {menu.map(m=>tautan(m))}
-    <button onClick={keluar}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button>
+    {menu.filter(m=>m[0]!=='/profil').map(m=>tautan(m))}
+    <div className="kaki-side">
+      <Link href="/profil" className={'foto-menu'+(aktif==='/profil'?' on':'')} aria-label="Profil" title={me.full_name}>{foto?<img src={foto} alt=""/>:<Ikon n="profil" s={26}/>}</Link>
+      <button onClick={keluar}><Ikon n="keluar"/>{terjemah(me.bahasa,'Keluar')}</button></div>
   </nav>
   {penguji?<nav className="bawah tiga" aria-label="Menu utama">{menu.map(m=>tautan(m))}<button type="button" onClick={keluar}><Ikon n="keluar"/><span>Keluar</span></button></nav>
   :<nav className="bawah" aria-label="Menu utama">

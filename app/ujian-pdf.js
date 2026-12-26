@@ -20,27 +20,47 @@ function judulKolom(butir){
   return [[atas('No'),atas('Nama Lengkap'),atas('Kelompok'),{content:'Target',colSpan:butir.length},atas('% Pencapaian Target'),atas('Klasifikasi kelas'),atas('Keterangan')],
     tengah,...(tingkat===3?[bawah]:[])];
 }
+const HIJAU=[21,94,61], MUDA=[237,245,241];
 function lembar(doc,u,butir,murid,nilai,target,sekelas){
-  const garis={theme:'grid',margin:{left:8,right:8,top:12,bottom:12},
-    styles:{font:'times',fontSize:butir.length>14?6.5:8,cellPadding:1.2,lineColor:0,lineWidth:.2,textColor:0,halign:'center',valign:'middle'},
-    headStyles:{fillColor:255,textColor:0,fontStyle:'bold'}};
-  doc.setFont('times','bold'); doc.setFontSize(13); doc.text('REKAPITULASI PENCAPAIAN TARGET KBM',148.5,14,{align:'center'});
-  doc.setFontSize(10); doc.text(['DESA : TAMAN BUAH','PAKET : '+u.paket],8,23);
-  doc.text(['Kelas : '+u.kelas,'Penguji : '+u.penguji],180,23);
-  doc.setFont('times','normal'); doc.setFontSize(9);
-  doc.text('Acuan nilai : tidak bisa 0, kurang 1, sedang 2, baik 3, sangat baik 4',8,34);
-  doc.text('Waktu : '+tglUjian(u.waktu)+(u.lokasi?', '+u.lokasi:''),180,34);
+  const garis={theme:'grid',margin:{left:10,right:10,top:12,bottom:14},
+    styles:{font:'helvetica',fontSize:butir.length>14?6.5:8,cellPadding:1.5,lineColor:[150,165,158],lineWidth:.15,textColor:[20,30,25],halign:'center',valign:'middle'},
+    headStyles:{fillColor:HIJAU,textColor:255,fontStyle:'bold'}};
+  const tengah=(t,y,uk,warna)=>{doc.setFont('helvetica','bold'); doc.setFontSize(uk); doc.setTextColor(...warna); doc.text(t,148.5,y,{align:'center'})};
+  doc.addImage(doc.logo,'PNG',10,6,23,23,'logo','FAST');
+  tengah('PPG DAERAH BOGOR TIMUR',12,11,[20,30,25]);
+  tengah('REKAPITULASI PENCAPAIAN TARGET KBM',19,15,HIJAU);
+  tengah('DESA TAMAN BUAH  |  KELOMPOK '+String(u.kelompok).toUpperCase(),25,10,[20,30,25]);
+  doc.setDrawColor(...HIJAU); doc.setLineWidth(.9); doc.line(10,31,287,31); doc.setLineWidth(.25); doc.line(10,32.4,287,32.4);
+  doc.setTextColor(20,30,25);
+  const label={fontStyle:'bold',cellWidth:24};
+  autoTable(doc,{startY:35,theme:'plain',margin:{left:10,right:10},styles:{fontSize:9,cellPadding:.7,textColor:[20,30,25]},
+    columnStyles:{0:label,1:{cellWidth:125},2:label},
+    body:[['Paket',': '+u.paket,'Penguji',': '+u.penguji],['Kelas',': '+u.kelas,'Waktu',': '+tglUjian(u.waktu)],
+      ['Peserta',': '+murid.length+' murid','Lokasi',': '+(u.lokasi||'-')+(u.durasi?' ('+u.durasi+' menit)':'')]]});
   const foot=sekelas&&murid.length?[[{content:'Rata - Rata Pencapaian',colSpan:3+butir.length},
     Math.round(murid.reduce((a,m)=>a+persenUjian(nilai[m.student_id],butir),0)/murid.length)+'%','','']]:undefined;
   const lebar=butir.length>14?[34,18]:[42,22];
-  autoTable(doc,{...garis,startY:37,
-    columnStyles:{0:{cellWidth:7},1:{halign:'left',cellWidth:lebar[0]},2:{cellWidth:lebar[1]},[butir.length+3]:{cellWidth:19},[butir.length+4]:{cellWidth:18},[butir.length+5]:{cellWidth:26}},
-    head:judulKolom(butir),foot,showFoot:'lastPage',footStyles:{fillColor:255,textColor:0,fontStyle:'bold'},
-    body:murid.map((m,i)=>[i+1,m.nama,u.kelompok,...butir.map(b=>nilai[m.student_id]?.[b.id]??''),persenUjian(nilai[m.student_id],butir)+'%',m.klasifikasi||'',m.keterangan||''])});
-  if(target) autoTable(doc,{...garis,startY:doc.lastAutoTable.finalY+6,tableWidth:180,styles:{...garis.styles,halign:'left',fontSize:8},
-    head:[['Target materi makna']],body:target.split('\n').map(x=>[x])});
+  autoTable(doc,{...garis,startY:doc.lastAutoTable.finalY+3,
+    columnStyles:{0:{cellWidth:8},1:{halign:'left',cellWidth:lebar[0],fontStyle:'bold'},2:{cellWidth:lebar[1]},[butir.length+3]:{cellWidth:19,fontStyle:'bold'},[butir.length+4]:{cellWidth:18},[butir.length+5]:{cellWidth:26}},
+    head:judulKolom(butir),foot,showFoot:'lastPage',footStyles:{fillColor:MUDA,textColor:[20,30,25],fontStyle:'bold'},alternateRowStyles:{fillColor:[247,250,248]},
+    body:murid.map((m,i)=>[i+1,m.nama,u.kelompok,...butir.map(b=>nilai[m.student_id]?.[b.id]??'-'),persenUjian(nilai[m.student_id],butir)+'%',m.klasifikasi||'-',m.keterangan||'-'])});
+  let y=doc.lastAutoTable.finalY+4;
+  if(y>192){doc.addPage(); y=18}
+  doc.setFont('helvetica','italic'); doc.setFontSize(8);
+  doc.text('Acuan nilai: 0 = tidak bisa, 1 = kurang, 2 = sedang, 3 = baik, 4 = sangat baik.',10,y);
+  if(target){autoTable(doc,{...garis,startY:y+2,tableWidth:180,styles:{...garis.styles,halign:'left',fontSize:8,cellPadding:.9},
+    head:[['Target materi makna']],body:target.split('\n').map(x=>[x])}); y=doc.lastAutoTable.finalY}
+  y+=8; if(y>178){doc.addPage(); y=22}
+  doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  [['PJP Kelompok','(.......................................)',60],['Penguji',u.penguji,237]].forEach(([j,n,x])=>{
+    doc.text(j,x,y,{align:'center'}); doc.text(n,x,y+21,{align:'center'});
+  });
 }
-const rekapBaru=()=>pdfBaru({unit:'mm',format:'a4',orientation:'landscape'});
+async function rekapBaru(){
+  const doc=await pdfBaru({unit:'mm',format:'a4',orientation:'landscape'});
+  doc.logo=new Image(); doc.logo.src='/ppg.png'; await doc.logo.decode();
+  return doc;
+}
 
 // satu lembar berisi seluruh murid sekelas
 export async function unduhUjian(u,butir,murid,nilai,target){

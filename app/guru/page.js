@@ -62,10 +62,10 @@ function Daftar({judul,orang,kelas,klik,hapus,ubah}){
       {o.phone&&<a href={'tel:'+o.phone}>Telepon</a>}</div>)}</div></section>;
 }
 function Isi({me}){
-  const [list,setList]=useState(),[msg,setMsg]=useState(''),[cari,setCari]=useState(''),[pilih,setPilih]=useState(),[versi,setVersi]=useState(0);
+  const [list,setList]=useState(),[msg,setMsg]=useState(''),[cari,setCari]=useState(''),[pilih,setPilih]=useState(),[versi,setVersi]=useState(0),[tab,setTab]=useState('guru');
   useEffect(()=>{if(me.role==='guru') return;
     let q=db().from('profiles').select('id,full_name,username,phone,role,group_id,groups(name),teacher_classes(classes(name))')
-      .in('role',['guru','kepsek']).eq('status','approved').order('full_name');
+      .in('role',['guru','kepsek','penguji']).eq('status','approved').order('full_name');
     if(me.role==='kepsek') q=q.eq('group_id',me.group_id).eq('role','guru');
     q.then(r=>{if(r.error) setMsg(r.error.message); setList(r.data||[])})},[versi]);
   async function ubah(o){
@@ -94,11 +94,11 @@ function Isi({me}){
   }
   if(me.role==='guru') return <p>Khusus Admin dan Kepala Sekolah.</p>;
   const cocok=r=>(list||[]).filter(o=>o.role===r&&o.full_name.toLowerCase().includes(cari.toLowerCase()));
-  return <><h1>Daftar guru</h1><p className="msg" role="alert">{msg}</p>
+  return <><h1>{me.role==='admin'?'Akun':'Daftar guru'}</h1><p className="msg" role="alert">{msg}</p>
     <input placeholder="Cari nama…" aria-label="Cari nama" value={cari} onChange={e=>setCari(e.target.value)}/>
-    {!list?<p>Memuat…</p>:<div className={me.role==='admin'?'belah rata':''}>
-      <Daftar judul="Guru" orang={cocok('guru')} kelas klik={setPilih} hapus={hapus} ubah={me.role==='admin'?ubah:undefined}/>
-      {me.role==='admin'&&<Daftar judul="Kepala Sekolah" orang={cocok('kepsek')} hapus={hapus} ubah={me.role==='admin'?ubah:undefined}/>}</div>}
+    {me.role==='admin'&&<div className="tab">{[['guru','Daftar guru'],['kepsek','Daftar kepala sekolah'],['penguji','Daftar penguji']].map(([k,t])=><button key={k} className={tab===k?'on':''} aria-pressed={tab===k} onClick={()=>setTab(k)}>{t}</button>)}</div>}
+    {!list?<p>Memuat…</p>:tab==='guru'?<Daftar judul="Guru" orang={cocok('guru')} kelas klik={setPilih} hapus={hapus} ubah={me.role==='admin'?ubah:undefined}/>
+      :<Daftar judul={tab==='kepsek'?'Kepala Sekolah':'Penguji'} orang={cocok(tab)} hapus={hapus} ubah={ubah}/>}
     {pilih&&<ProfilGuru g={pilih} tutup={()=>{setPilih();setVersi(v=>v+1)}}/>}</>
 }
 export default function P(){return <Shell aktif="/guru">{me=><Isi me={me}/>}</Shell>}

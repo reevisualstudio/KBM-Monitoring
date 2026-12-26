@@ -64,7 +64,7 @@ function Isi({me}){
   const [list,setList]=useState(),[groups,setGroups]=useState([]),[staf,setStaf]=useState({kepsek:[],tugas:[]});
   const [gid,setGid]=useState(admin?'':me.group_id),[kid,setKid]=useState(''),[cari,setCari]=useState(''),[pilih,setPilih]=useState(),[msg,setMsg]=useState('');
   const [periode,setPeriode]=useState(),[isian,setIsian]=useState(awal);
-  const [semuaKelas,setSemuaKelas]=useState([]),[ttd,setTtd]=useState({}),[draf,setDraf]=useState({}),[tg,setTg]=useState(admin?'':me.group_id);
+  const [semuaKelas,setSemuaKelas]=useState([]),[ttd,setTtd]=useState({}),[draf,setDraf]=useState({}),[tg,setTg]=useState(admin?'':me.group_id),[kt,setKt]=useState('');
   useEffect(()=>{db().from('raport_periode').select('tahun,semester').maybeSingle().then(r=>{
     if(r.error) setMsg(salah(r.error));
     const p=r.data||awal(); setIsian(p); setPeriode(p)})},[]);
@@ -79,6 +79,7 @@ function Isi({me}){
   const hasilUjian=s=>tunggu('Membuat PDF…',async()=>{
     try{await unduhHasilAnak(s,periode.tahun,periode.semester,...rentang(periode.tahun,periode.semester))}catch(e){beritahu(salah(e))}
   });
+  const kelasPilih=kt||kelasTtd[0]?.id||'';
   async function simpanPeriode(e){
     e.preventDefault(); const tahun=isian.tahun.trim(), a=Number(tahun.slice(0,4));
     if(!/^\d{4}\/\d{4}$/.test(tahun)||Number(tahun.slice(5))!==a+1) return setMsg('Tulis tahun ajaran seperti 2026/2027');
@@ -87,7 +88,7 @@ function Isi({me}){
       const {error}=await db().from('raport_periode').upsert({id:1,...p});
       if(error) return setMsg(salah(error));
       setPeriode(p);
-      const baris=[{id:kelompokTtd,nama:draf[kelompokTtd]??namaPjp(kelompokTtd)},...kelasTtd.map(k=>({id:k.id,nama:draf[k.id]??namaWali(k.id)}))]
+      const baris=[{id:kelompokTtd,nama:draf[kelompokTtd]??namaPjp(kelompokTtd)},...kelasTtd.filter(k=>k.id===kelasPilih||k.id in draf).map(k=>({id:k.id,nama:draf[k.id]??namaWali(k.id)}))]
         .filter(x=>x.id).map(x=>({id:x.id,group_id:kelompokTtd,nama:x.nama.trim()}));
       const t=await db().from('raport_ttd').upsert(baris);
       if(t.error) return setMsg(salah(t.error));
@@ -116,13 +117,16 @@ function Isi({me}){
   const tampil=masuk.filter(s=>(!kid||kelasAktif(s)?.class_id===kid)&&s.full_name.toLowerCase().includes(cari.toLowerCase()));
   return <><h1>Raport</h1><p className="msg" role="alert">{msg}</p>
     <form className="panel" onSubmit={simpanPeriode}><h2>Semester dan tahun ajaran</h2>
-      {admin&&<label>Kelompok<select value={kelompokTtd} onChange={e=>{setTg(e.target.value);setDraf({})}}>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
       <label>Tahun ajaran<input value={isian.tahun} onChange={e=>setIsian(p=>({...p,tahun:e.target.value}))} placeholder="2026/2027" required/></label>
       <label>Semester<select value={isian.semester} onChange={e=>setIsian(p=>({...p,semester:Number(e.target.value)}))}><option value={1}>1 (Ganjil)</option><option value={2}>2 (Genap)</option></select></label>
       {periode&&<p><small>Dipakai sekarang: TA {periode.tahun}, semester {periode.semester}.</small></p>}
       <h3>Nama penanda tangan</h3>
-      <label>PJP Kelompok<input value={draf[kelompokTtd]??namaPjp(kelompokTtd)} onChange={e=>setDraf(o=>({...o,[kelompokTtd]:e.target.value}))}/></label>
-      {kelasTtd.map(k=><label key={k.id}>Wali Kelas {k.name}<input value={draf[k.id]??namaWali(k.id)} onChange={e=>setDraf(o=>({...o,[k.id]:e.target.value}))}/></label>)}
+      <div className="saring">
+        {admin&&<label>Kelompok<select value={kelompokTtd} onChange={e=>{setTg(e.target.value);setDraf({});setKt('')}}>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+        <label>Kelas<select value={kelasPilih} onChange={e=>setKt(e.target.value)}>{!kelasTtd.length&&<option value="">Belum ada kelas</option>}{kelasTtd.map(k=><option key={k.id} value={k.id}>{k.name}</option>)}</select></label></div>
+      <div className="saring">
+        <label>PJP Kelompok<input value={draf[kelompokTtd]??namaPjp(kelompokTtd)} onChange={e=>setDraf(o=>({...o,[kelompokTtd]:e.target.value}))}/></label>
+        {kelasPilih&&<label>Wali Kelas<input value={draf[kelasPilih]??namaWali(kelasPilih)} onChange={e=>setDraf(o=>({...o,[kelasPilih]:e.target.value}))}/></label>}</div>
       <button className="btn">Simpan</button></form>
     <section className="panel saring">
       {admin&&<select aria-label="Kelompok" value={gid} onChange={e=>{setGid(e.target.value);setKid('')}}><option value="">Semua kelompok</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}

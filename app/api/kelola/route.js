@@ -7,7 +7,7 @@ async function periksa(req){
   const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
   const {data:{user}}=await db.auth.getUser(req.headers.get('authorization')?.replace('Bearer ',''));
   if(!user) return {db};
-  const {data:me}=await db.from('profiles').select('role,status,group_id').eq('id',user.id).single();
+  const {data:me}=await db.from('profiles').select('id,role,status,group_id').eq('id',user.id).single();
   return {db,me:me?.status==='approved'&&['admin','kepsek'].includes(me.role)?me:null};
 }
 export async function GET(req){
@@ -49,7 +49,8 @@ export async function POST(req){
     return Response.json({ok:true});
   }
   if(b.aksi==='hapus'){
-    let q=db.from('profiles').select('id').eq('id',b.id).in('role',me.role==='admin'?['guru','kepsek','penguji']:['guru']);
+    if(b.id===me.id) return gagal('Akun sendiri tidak bisa dihapus');
+    let q=db.from('profiles').select('id').eq('id',b.id).in('role',me.role==='admin'?['admin','guru','kepsek','penguji']:['guru']);
     if(me.role==='kepsek') q=q.eq('group_id',me.group_id);
     const {data:t}=await q.maybeSingle();
     if(!t) return gagal('Akun tidak ditemukan atau Anda tidak berwenang',404);
@@ -67,13 +68,15 @@ export async function POST(req){
     const a=await db.auth.admin.deleteUser(b.id);
     return a.error?gagal(a.error.message):Response.json({ok:true});
   }
-  if(me.role!=='admin') return gagal('Hanya Admin',403);
+  // membuat akun: Admin semua peran, Kepala Sekolah hanya Penguji
+  const peran=['admin','kepsek','guru','penguji'].includes(b.peran)?b.peran:'kepsek';
+  if(me.role!=='admin'&&peran!=='penguji') return gagal('Hanya Admin',403);
+  const perluKelompok=peran==='kepsek'||peran==='guru';
   const u=(b.username||'').trim().toLowerCase();
-  const penguji=b.peran==='penguji';
-  if(!b.nama||(!penguji&&!b.group)||!/^[a-z0-9._]{3,30}$/.test(u)||!(b.password?.length>=8)) return gagal('Data belum lengkap atau tidak valid');
+  if(!b.nama||(perluKelompok&&!b.group)||!/^[a-z0-9._]{3,30}$/.test(u)||!(b.password?.length>=8)) return gagal('Data belum lengkap atau tidak valid');
   const {data,error}=await db.auth.admin.createUser({email:`${u}@kbm.example.com`,password:b.password,email_confirm:true});
   if(error) return gagal(error.message);
-  const p=await db.from('profiles').insert({id:data.user.id,username:u,full_name:b.nama,group_id:penguji?null:b.group,role:penguji?'penguji':'kepsek',status:'approved'});
+  const p=await db.from('profiles').insert({id:data.user.id,username:u,full_name:b.nama.trim(),phone:b.hp?.trim()||null,group_id:perluKelompok?b.group:null,role:peran,status:'approved'});
   if(p.error){await db.auth.admin.deleteUser(data.user.id);return gagal(p.error.message)}
   return Response.json({ok:true});
 }

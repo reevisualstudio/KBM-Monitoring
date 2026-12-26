@@ -218,3 +218,10 @@ form>.btn.lebar{float:none;margin-bottom:10px}
 }
 
 @media(max-width:700px){.bawah.tiga{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* foto profil di samping tombol keluar (tampilan web) */
+.side .kaki-side{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px}
+.side .kaki-side button{margin:0;flex:1}
+.side a.foto-menu{width:42px;height:42px;flex:none;padding:0;justify-content:center;border-radius:50%;overflow:hidden;background:#ffffff26;border:2px solid #ffffff80}
+.side a.foto-menu.on{border-color:#ffd60a;background:#ffd60a}.foto-menu img{width:100%;height:100%;object-fit:cover}
+.anak .ringkas{flex-wrap:wrap;justify-content:center;gap:14px}.anak .ringkas>div{width:96px}.anak .panel h1+dl{margin-top:8px}

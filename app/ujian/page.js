@@ -5,6 +5,8 @@ import Shell from '../shell';
 import Modal from '../modal';
 import {tanya,beritahu} from '../konfirmasi';
 import {tunggu} from '../loading-layar';
+import Materi from './materi';
+import {api} from '../akun';
 import {unduhUjian,unduhDaftarPenguji,persenUjian,tglUjian} from '../ujian-pdf';
 
 const ACUAN=['Tidak bisa','Kurang','Sedang','Baik','Sangat baik'];
@@ -13,11 +15,6 @@ const cek=r=>{if(r.error) throw r.error; return r.data};
 async function semua(buat){
   let hasil=[];
   for(let i=0;;i+=1000){const data=cek(await buat().range(i,i+999)); hasil=hasil.concat(data); if(data.length<1000) return hasil}
-}
-async function api(body){
-  const {data:{session}}=await db().auth.getSession();
-  const r=await fetch('/api/kelola',{method:'POST',headers:{Authorization:`Bearer ${session?.access_token}`},body:JSON.stringify(body)});
-  const j=await r.json(); if(!r.ok) throw new Error(j.error); return j;
 }
 async function detail(u){
   segarkan();
@@ -60,20 +57,21 @@ function Nilai({d,m,tutup,selesai}){
 
 function Isi({me}){
   const admin=me.role==='admin', penguji=me.role==='penguji';
+  const kelola=admin||me.role==='kepsek'; // membuat jadwal, materi, dan akun penguji
   const [tab,setTab]=useState('jadwal'),[list,setList]=useState(),[msg,setMsg]=useState('');
   const [d,setD]=useState(),[murid,setMurid]=useState(),[cari,setCari]=useState('');
-  const [paket,setPaket]=useState([]),[groups,setGroups]=useState([]),[kelas,setKelas]=useState([]),[akun,setAkun]=useState([]),[gid,setGid]=useState('');
+  const [paket,setPaket]=useState([]),[groups,setGroups]=useState([]),[kelas,setKelas]=useState([]),[akun,setAkun]=useState([]),[gid,setGid]=useState(admin?'':me.group_id),[kid,setKid]=useState(''),[saring,setSaring]=useState('');
   async function muat(){
     segarkan();
     const r=await db().rpc('ujian_daftar'); if(r.error) setMsg(salah(r.error)); setList(r.data||[]); return r.data||[];
   }
   async function muatAdmin(){
     const c=db();
-    const [p,g,k,a]=await Promise.all([c.from('ujian_paket').select('id,nama').order('id'),c.from('groups').select('id,name').order('name'),
-      c.from('classes').select('id,name,group_id').order('name'),c.from('profiles').select('id,full_name,username').eq('role','penguji').eq('status','approved').order('full_name')]);
+    const [p,g,k,a]=await Promise.all([c.from('ujian_paket').select('*').order('id'),c.from('groups').select('id,name').order('name'),
+      c.from('classes').select('id,name,group_id').order('name'),c.rpc('daftar_penguji')]);
     setPaket(p.data||[]); setGroups(g.data||[]); setKelas(k.data||[]); setAkun(a.data||[]);
   }
-  useEffect(()=>{if(me.role==='guru') return; muat(); if(admin) muatAdmin()},[]);
+  useEffect(()=>{if(me.role==='guru') return; muat(); if(kelola) muatAdmin()},[]);
   if(me.role==='guru') return <p>Khusus Admin, Kepala Sekolah, dan Penguji.</p>;
 
   const buka=u=>tunggu('Memuat…',async()=>{try{setCari(''); setD(await detail(u))}catch(e){setMsg(salah(e))}});
@@ -91,7 +89,7 @@ function Isi({me}){
           lokasi:f.lokasi.trim()||null,waktu:new Date(f.waktu).toISOString(),durasi:f.durasi?Number(f.durasi):null}).select('id').single());
         const p=await c.from('ujian_peserta').insert(anggota.map(a=>({ujian_id:u.id,student_id:a.student_id})));
         if(p.error){await c.from('ujian').delete().eq('id',u.id); throw p.error}
-        form.reset(); setGid(''); setMsg('Jadwal ujian dibuat untuk '+anggota.length+' murid'); await muat();
+        form.reset(); setKid(''); setMsg('Jadwal ujian dibuat untuk '+anggota.length+' murid'); await muat();
       }catch(x){setMsg(salah(x))}
     });
   }
@@ -111,15 +109,18 @@ function Isi({me}){
       try{const j=await api({aksi:'hapus',id:a.id}); setMsg(j.nonaktif?'Akun dinonaktifkan, riwayat ujiannya tetap disimpan':'Akun dihapus'); segarkan(); await muatAdmin()}catch(x){setMsg(x.message)}
     });
   }
+  const namaKelas=kelas.find(k=>k.id===kid)?.name;
+  const paketCocok=paket.filter(p=>(!p.group_id||p.group_id===gid)&&(!p.kelas||p.kelas===namaKelas));
+  const jadwal=(list||[]).filter(u=>!saring||u.kelompok===saring);
   const tampil=d?.murid.filter(m=>m.nama.toLowerCase().includes(cari.toLowerCase()))||[];
   const sudah=m=>d.butir.every(b=>d.nilai[m.student_id]?.[b.id]!=null);
   return <><h1>Ujian</h1><p className="msg" role="status">{!d&&msg}</p>
-    {admin&&<div className="tab">{[['jadwal','Jadwal ujian'],['akun','Akun penguji']].map(([k,t])=><button key={k} className={tab===k?'on':''} aria-pressed={tab===k} onClick={()=>{setTab(k);setMsg('')}}>{t}</button>)}</div>}
+    {kelola&&<div className="tab">{[['jadwal','Jadwal ujian'],['materi','Materi ujian'],['akun','Akun penguji']].map(([k,t])=><button key={k} className={tab===k?'on':''} aria-pressed={tab===k} onClick={()=>{setTab(k);setMsg(''); if(k==='jadwal') muatAdmin()}}>{t}</button>)}</div>}
     {tab==='jadwal'&&<>
-      {admin&&<form className="panel" onSubmit={buat}><h2>Buat jadwal ujian</h2>
-        <label>Kelompok<select value={gid} onChange={e=>setGid(e.target.value)} required><option value="" disabled>Pilih kelompok</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
-        <label>Kelas<select key={gid} name="kelas" defaultValue="" required><option value="" disabled>Pilih kelas</option>{kelas.filter(k=>k.group_id===gid).map(k=><option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
-        <label>Paket materi<select name="paket" defaultValue="" required><option value="" disabled>Pilih paket</option>{paket.map(p=><option key={p.id} value={p.id}>{p.nama}</option>)}</select></label>
+      {kelola&&<form className="panel" onSubmit={buat}><h2>Buat jadwal ujian</h2>
+        {admin&&<label>Kelompok<select value={gid} onChange={e=>{setGid(e.target.value);setKid('')}} required><option value="" disabled>Pilih kelompok</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
+        <label>Kelas<select name="kelas" value={kid} onChange={e=>setKid(e.target.value)} required><option value="" disabled>Pilih kelas</option>{kelas.filter(k=>k.group_id===gid).map(k=><option key={k.id} value={k.id}>{k.name}</option>)}</select></label>
+        <label>Paket materi<select key={kid} name="paket" defaultValue="" required><option value="" disabled>Pilih paket</option>{paketCocok.map(p=><option key={p.id} value={p.id}>{p.nama}</option>)}</select></label>
         <label>Penguji<select name="penguji" defaultValue="" required><option value="" disabled>{akun.length?'Pilih penguji':'Buat dulu di tab Akun penguji'}</option>{akun.map(a=><option key={a.id} value={a.id}>{a.full_name}</option>)}</select></label>
         <label>Lokasi<input name="lokasi"/></label>
         <label>Waktu<input name="waktu" type="datetime-local" required/></label>
@@ -127,19 +128,21 @@ function Isi({me}){
         <button className="btn">Buat jadwal</button></form>}
       <section className="panel"><div className="judul"><h2>{penguji?'Ujian yang Anda uji':'Daftar ujian'} ({list?.length||0})</h2>
           {!penguji&&<button className="btn" disabled={!list?.length} onClick={()=>tunggu('Membuat PDF…',()=>unduhDaftarPenguji(list))}>Unduh daftar penguji</button>}</div>
+        {admin&&<label>Kelompok<select value={saring} onChange={e=>setSaring(e.target.value)}><option value="">Semua kelompok</option>{groups.map(g=><option key={g.id} value={g.name}>{g.name}</option>)}</select></label>}
         {!list&&<div className="tunggu"><span className="putar"/></div>}{list&&!list.length&&<p>{penguji?'Belum ada jadwal ujian untuk Anda.':'Belum ada jadwal ujian.'}</p>}
-        <div className="daftar">{list?.map(u=><div className="baris" key={u.id}><div className="info"><b>{u.paket} | {u.kelas}, {u.kelompok}</b>
+        <div className="daftar">{jadwal.map(u=><div className="baris" key={u.id}><div className="info"><b>{u.paket} | {u.kelas}, {u.kelompok}</b>
           <small>{tglUjian(u.waktu)}{u.lokasi&&' | '+u.lokasi}{u.durasi&&' | '+u.durasi+' menit'}</small>
           <small>Penguji: {u.penguji} | Sudah diuji {u.sudah} dari {u.total}</small></div>
           <button className="btn garis" onClick={()=>buka(u)}>{me.role==='kepsek'?'Lihat':'Nilai'}</button>
           <button className="btn garis" onClick={()=>unduh(u)}>Unduh rekap kelas</button>
-          {admin&&<button className="btn garis bahaya" onClick={()=>hapus(u)}>Hapus</button>}</div>)}</div></section></>}
-    {admin&&tab==='akun'&&<>
+          {kelola&&<button className="btn garis bahaya" onClick={()=>hapus(u)}>Hapus</button>}</div>)}</div></section></>}
+    {kelola&&tab==='materi'&&<Materi me={me} groups={groups} kelas={kelas}/>}
+    {kelola&&tab==='akun'&&<>
       <form className="panel" onSubmit={buatAkun}><h2>Buat akun Penguji</h2>
         <input name="nama" placeholder="Nama lengkap" required/><input name="username" placeholder="Username" required/>
         <input name="password" type="password" placeholder="Password (min. 8)" minLength={8} required/><button className="btn">Buat akun</button></form>
       <section className="panel"><h2>Penguji ({akun.length})</h2><div className="daftar">{akun.map(a=><div className="baris" key={a.id}><div className="info"><b>{a.full_name}</b><small>{a.username}</small></div>
-        <button className="btn garis bahaya" onClick={()=>hapusAkun(a)}>Hapus</button></div>)}</div></section></>}
+        {admin&&<button className="btn garis bahaya" onClick={()=>hapusAkun(a)}>Hapus</button>}</div>)}</div></section></>}
     {d&&<Modal judul={d.u.paket+' | '+d.u.kelas} tutup={()=>{setD();setMurid()}}>
       <p><small>{d.u.kelompok} | Sudah diuji {d.murid.filter(sudah).length} dari {d.murid.length}</small></p>
       <button type="button" className="btn lebar" style={{marginBottom:10}} onClick={()=>unduh(d.u)}>Unduh rekap kelas</button>

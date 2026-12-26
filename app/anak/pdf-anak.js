@@ -6,7 +6,8 @@ import {JENIS,persen,namaBulan,total,tercapai} from './data';
 const HIJAU=[21,94,61], ABU=[232,236,234];
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 
-export async function unduhAnak(d,bagian){ // bagian: kehadiran, materi, lengkap
+// satu PDF: halaman kehadiran, lalu halaman pencapaian materi
+export async function unduhAnak(d){
   const doc=await pdfBaru({unit:'mm',format:'a4'});
   const logo=new Image(); logo.src='/ppg.png'; await logo.decode();
   doc.addImage(logo,'PNG',14,8,24,24);
@@ -26,7 +27,7 @@ export async function unduhAnak(d,bagian){ // bagian: kehadiran, materi, lengkap
     if(p){doc.setFillColor(...warna); doc.rect(80,y,p,4.8,'F')}
     tulis(p==null?'-':p+'%',183,y+3.6,8.5); y+=7;
   };
-  if(bagian!=='materi'){
+  {
     judul('Kehadiran per bulan');
     if(!d.bulan.length){tulis('Belum ada data kehadiran.',14,y+4,9); y+=10}
     else{
@@ -42,9 +43,10 @@ export async function unduhAnak(d,bagian){ // bagian: kehadiran, materi, lengkap
         y+=2;
       }
     }
-    y+=5;
   }
-  if(bagian!=='kehadiran'){
+  doc.addPage(); y=18;
+  doc.setTextColor(20,30,25); tulis(d.nama+' | '+d.kelas+' | Kelompok '+d.kelompok,14,y,10,true); y+=9;
+  {
     judul('Pencapaian materi (hasil ujian)');
     if(!d.materi.length) tulis('Belum ada hasil ujian pada semester ini.',14,y+4,9);
     else{
@@ -58,5 +60,5 @@ export async function unduhAnak(d,bagian){ // bagian: kehadiran, materi, lengkap
   }
   const hal=doc.getNumberOfPages();
   for(let i=1;i<=hal;i++){doc.setPage(i); tulis('Halaman '+i+' dari '+hal,196,291,7,false,{align:'right'})}
-  doc.save('Perkembangan '+d.nama+(bagian==='lengkap'?'':' '+bagian)+'.pdf');
+  doc.save('Perkembangan '+d.nama+'.pdf');
 }

@@ -48,8 +48,6 @@ function lembar(doc,u,butir,murid,nilai,target,sekelas){
   if(y>192){doc.addPage(); y=18}
   doc.setFont('helvetica','italic'); doc.setFontSize(8);
   doc.text('Acuan nilai: 0 = tidak bisa, 1 = kurang, 2 = sedang, 3 = baik, 4 = sangat baik.',10,y);
-  if(target){autoTable(doc,{...garis,startY:y+2,tableWidth:180,styles:{...garis.styles,halign:'left',fontSize:8,cellPadding:.9},
-    head:[['Target materi makna']],body:target.split('\n').map(x=>[x])}); y=doc.lastAutoTable.finalY}
   y+=8; if(y>178){doc.addPage(); y=22}
   doc.setFont('helvetica','normal'); doc.setFontSize(9);
   [['PJP Kelompok','(.......................................)',60],['Penguji',u.penguji,237]].forEach(([j,n,x])=>{

@@ -229,3 +229,11 @@ form>.btn.lebar{float:none;margin-bottom:10px}
 /* login: tombol berputar, tanpa jendela loading */
 .auth .lihat{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:0 0 10px;text-align:left}.auth .lihat input{margin:0;width:17px}
 .putar.kecil{width:16px;height:16px;border-width:2px;margin-right:8px;border-color:#ffffff66;border-top-color:#fff}
+
+/* layar depan: latar hijau kuning seperti menu, kotak login putih kaca */
+.auth,.pembuka{background:radial-gradient(circle at 88% 12%,#ffd60ae6 0,#ffd60a00 34%),radial-gradient(circle at 8% 92%,#ffd60ab3 0,#ffd60a00 38%),linear-gradient(170deg,#046a30,#128a34 55%,#6aa81f)}
+.auth{min-height:100dvh}
+.auth form{background:#ffffffc7;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid #ffffffd9;box-shadow:0 24px 60px #00260f59}
+.auth form small,.auth form p,.auth .lihat{color:#2f4038}.auth form h1{color:#04461f}.auth input:not([type=checkbox]),.auth select{background:#ffffffe6}
+.auth .btn:disabled{opacity:.85}
+.pembuka{color:#fff}.pembuka .bar{background:#ffffff40}.pembuka .bar i{background:#ffd60a}

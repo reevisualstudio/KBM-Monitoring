@@ -7,10 +7,12 @@ import {db} from './client';
 import Ikon from './ikon';
 import Modal from './modal';
 import {t as terjemah} from './bahasa';
-let simpan; // profil disimpan agar pindah menu langsung tampil
+let simpan, fotoSimpan; // foto disimpan agar tidak dimuat ulang tiap pindah halaman // profil disimpan agar pindah menu langsung tampil
 export default function Shell({aktif,children}){
-  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState(''),[lain,setLain]=useState(false),[foto,setFoto]=useState();
-  useEffect(()=>{if(me?.photo_path) db().storage.from('foto').createSignedUrl(me.photo_path,3600).then(r=>setFoto(r.data?.signedUrl))},[me]);
+  const [me,setMe]=useState(simpan),[msg,setMsg]=useState('Memuat…'),[notif,setNotif]=useState({}),[salam,setSalam]=useState(''),[lain,setLain]=useState(false),[foto,setFoto]=useState(fotoSimpan?.url);
+  useEffect(()=>{if(!me?.photo_path) return;
+    if(fotoSimpan?.path===me.photo_path&&Date.now()-fotoSimpan.waktu<50*60000) return setFoto(fotoSimpan.url);
+    db().storage.from('foto').createSignedUrl(me.photo_path,3600).then(r=>{const url=r.data?.signedUrl; if(url){fotoSimpan={path:me.photo_path,url,waktu:Date.now()}; setFoto(url)}})},[me?.photo_path]);
   useEffect(()=>{if(!me) return; document.documentElement.dataset.tema=me.tema;
     // angka kuning di menu: pendaftar menunggu persetujuan dan bantuan yang belum dijawab
     const hitung=async()=>{
@@ -20,7 +22,7 @@ export default function Shell({aktif,children}){
         q=me.role==='kepsek'?q.eq('role','guru').eq('group_id',me.group_id):q.in('role',['guru','kepsek']);
         baru['/kelola']=(await q).data?.length||0;
       }
-      if(me.role==='admin') baru['/bantuan']=(await db().from('bantuan').select('id').is('balasan',null)).data?.length||0;
+      if(me.owner) baru['/bantuan']=(await db().from('bantuan').select('id').is('balasan',null)).data?.length||0;
       setNotif(baru);
     };
     hitung(); const ulang=setInterval(hitung,60000);
@@ -31,7 +33,7 @@ export default function Shell({aktif,children}){
   useEffect(()=>{if(!salam) return; const w=setTimeout(()=>setSalam(''),3500); return()=>clearTimeout(w)},[salam]);
   useEffect(()=>{(async()=>{const c=db();const {data:{session}}=await c.auth.getSession();
     if(!session) return location.replace('/');
-    const {data,error}=await c.from('profiles').select('id,full_name,username,phone,photo_path,role,group_id,bahasa,tema,sudah_atur').eq('id',session.user.id).single();
+    const {data,error}=await c.from('profiles').select('*').eq('id',session.user.id).single();
     if(error) return setMsg('Gagal memuat profil: '+error.message);
     setMe(simpan=data)})()},[]);
   if(!me) return <div className="awal">{msg==='Memuat…'&&<span className="putar"/>}<p>{msg}</p></div>;
@@ -46,15 +48,16 @@ export default function Shell({aktif,children}){
   if(me.role!=='guru') menu.push(['/raport','raport','Raport']);
   if(me.role!=='guru') menu.push(['/pengajian','masjid','Desa & Daerah']);
   if(me.role!=='guru') menu.push(['/qr','qr','QR Code']);
-  if(me.role==='admin') menu.push(['/setelan','setelan','Setelan']);
+  if(me.owner) menu.push(['/setelan','setelan','Setelan']);
   menu.push(['/bantuan','bantuan','Bantuan']);
   menu.push(['/profil','profil','Profil']);
   if(me.role==='admin'||me.role==='kepsek') menu.splice(menu.findIndex(m=>m[0]==='/raport')+1,0,['/ujian','ujian','Ujian']);
+  if(me.role==='admin'||me.role==='kepsek') menu.splice(menu.findIndex(m=>m[0]==='/raport')+1,0,['/riwayat','riwayat','Riwayat Nilai']);
   // akun penguji hanya punya Ujian, Bantuan, dan Profil
   const penguji=me.role==='penguji';
   if(penguji){menu.splice(0,menu.length,['/ujian','ujian','Ujian'],['/bantuan','bantuan','Bantuan'],['/profil','profil','Profil']);
     if(!menu.some(m=>m[0]===aktif)){location.replace('/ujian'); return <div className="awal"><span className="putar"/></div>}}
-  const keluar=async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})});
+  const keluar=async()=>await tanya('Yakin ingin keluar?',{ya:'Ya, keluar'})&&tunggu('Keluar…',async()=>{simpan=null;fotoSimpan=null;await db().auth.signOut();location.replace('/');await new Promise(()=>{})});
   const tautan=([h,i,t],teks=terjemah(me.bahasa,t))=><Link key={h} href={h} className={aktif===h?'on':''} onClick={()=>setLain(false)}><Ikon n={i}/><span>{teks}</span>{notif[h]>0&&<em className="angka">{notif[h]}</em>}</Link>;
   // menu HP: 5 tombol. Kepala Sekolah tidak mengisi kegiatan, guru tidak punya menu Materi
   const cari=h=>menu.find(m=>m[0]===h);

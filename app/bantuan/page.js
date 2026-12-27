@@ -6,7 +6,7 @@ import Shell from '../shell';
 import {tunggu} from '../loading-layar';
 import {t} from '../bahasa';
 function Isi({me}){
-  const admin=me.role==='admin', T=s=>t(me.bahasa,s);
+  const admin=!!me.owner, T=s=>t(me.bahasa,s);
   const [list,setList]=useState(),[msg,setMsg]=useState('');
   const muat=()=>db().from('bantuan').select('id,kendala,kronologi,balasan,created_at,profiles(full_name,role,phone,groups(name))').order('created_at',{ascending:false}).limit(100)
     .then(r=>{if(r.error) setMsg(r.error.message); setList(r.data||[])});

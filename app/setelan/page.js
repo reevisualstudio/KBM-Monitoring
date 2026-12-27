@@ -25,6 +25,8 @@ function AkunBaru(){
     {perlu&&<select name="group" required defaultValue=""><option value="" disabled>Pilih kelompok</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select>}
     <button className="btn">Buat akun</button></form>;
 }
+const MB=1024*1024, BATAS_DB=500*MB, BATAS_FILE=1024*MB; // batas paket gratis Supabase
+const salah=e=>['42P01','PGRST202','PGRST205'].includes(e.code)?'Jalankan dulu file 010_setelan.sql di Supabase':e.message;
 function Pakai({judul,pakai,batas}){
   const p=Math.min(pakai/batas*100,100), sisa=100-p;
   return <section className="panel"><h2>{judul}</h2>
